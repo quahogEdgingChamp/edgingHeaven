@@ -4,13 +4,13 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-two modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+- Twenty-three modes, grouped the same way in the sidebar, the overview and the phone mode picker:
   - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Rediscover`
   - **Dangerous** (they delete files, red everywhere): `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders`
   - **Sit back:** `Escalation` (which now includes the old Stream mode), `Session`,
     `Beat`, `Red light`, `Dice`, `Mosaic`
   - **Your best:** `Ladder`, `Spotlight`, `Highlights`
-  - **Your library:** `Gallery`, `Collection`, `Duel`, and the `Bookmarks` and `Downloads` pages
+  - **Your library:** `Gallery`, `Collection`, `Duel`, and the `Bookmarks`, `Downloads` and `Storage` pages
 - Two levels of keep: **Keep** and **Love** (swipe up, `↑` or `L`). Love counts
   as kept everywhere; `Show` gains a `Loved` option in every mode
 - **Smart order** (Adjust → Order: `Shuffled` / `Smart`, off by default) in
@@ -358,6 +358,23 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
 - **Remove…** on a card (a model you have, or one simp knows the thread of) opens
   Settings → Remove a model with it picked
 
+### Storage
+
+- How much space each model (top-level folder) takes, largest first: a bar per
+  model (videos, then photos; the largest model fills the row), its share of the
+  library, its file count, how much of it you kept and passed, videos and photos
+  apart, and which of its folders take the most
+- Totals at the top: the whole library, videos, photos, models (and how much the
+  10 largest hold), what you passed that is still on the drive, and the free
+  space on the drive when the download status reports it for this library's drive
+- `All / Videos / Photos` counts only that kind, `Largest / A–Z` sets the order,
+  search finds a model; the 25 largest show until **Show all**. A name opens the
+  model's page in Collection
+- The sizes come from the library list the page already has, so it opens at once
+  and updates as downloads add files. It counts photos and videos only: the
+  trash, skipped files and any other files in a folder are not included. It only
+  looks; deleting stays in Dangerous and Settings → Remove a model
+
 ### Remove a model (Settings)
 
 Pick a model (a top-level folder, or one only simp still has records of), see what
@@ -537,6 +554,12 @@ only, temporary data, trash blocked). It needs Playwright and `websockets`.
 ```bash
 python3 tests/browser_features.py
 ```
+
+`tests/browser_storage.py` checks the Storage page against the sizes of the files
+on a temporary copy of the test library (plus a photo at the root and 30 small
+models): totals, order, bars that line up, Videos / Photos, A–Z, search, Show
+all, free space, a file arriving while the page is open, and a 320 px phone:
+`python3 tests/browser_storage.py`.
 
 ## Notes
 

@@ -143,6 +143,7 @@ const ALL_MODES = [
   "highlights",
   "downloads",
   "bookmarks",
+  "storage",
   "dgrid",
   "djunk",
   "dsimilar",
@@ -1115,7 +1116,7 @@ async function applyLibraryAdditions() {
   syncCountsFromLibrary();
   syncWorkspace();
   if (state.currentMode === "ranked") renderRanked();
-  if (["downloads", "bookmarks"].includes(state.currentMode)) MODE_HANDLERS[state.currentMode].refresh();
+  if (["downloads", "bookmarks", "storage"].includes(state.currentMode)) MODE_HANDLERS[state.currentMode].refresh();
 }
 
 // A folder that appears inside a model (cyberdrop-dl makes some) joins every

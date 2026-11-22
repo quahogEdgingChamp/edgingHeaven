@@ -851,6 +851,43 @@
           </div>
         </section>
 
+        <!-- ============================== Storage ============================== -->
+        <section id="storageMode" class="mode-panel" aria-label="Storage">
+          <div class="ranked-layout">
+            <div class="ranked-scroller" id="storageScroller">
+              <div class="ranked-overview">
+                <div id="storageStats" class="ranked-stats"></div>
+                <section class="ranked-section" aria-labelledby="storageTitle">
+                  <div class="ranked-section-head">
+                    <h2 id="storageTitle">Space per model</h2>
+                    <span id="storageNote" class="subtle"></span>
+                  </div>
+                  <div class="storage-toolbar">
+                    <label class="search-field">
+                      <svg aria-hidden="true"><use href="#i-search" /></svg>
+                      <input id="storageSearch" type="search" placeholder="Search models" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search models" />
+                    </label>
+                    <div id="storageKind" class="segmented compact" role="group" aria-label="Which files to count">
+                      <button type="button" class="segment" data-storage-kind="all">All</button>
+                      <button type="button" class="segment" data-storage-kind="videos">Videos</button>
+                      <button type="button" class="segment" data-storage-kind="photos">Photos</button>
+                    </div>
+                    <div id="storageSort" class="segmented compact" role="group" aria-label="Order">
+                      <button type="button" class="segment" data-storage-sort="size">Largest</button>
+                      <button type="button" class="segment" data-storage-sort="name">A–Z</button>
+                    </div>
+                  </div>
+                  <p id="storageLegend" class="storage-legend"><span><i class="storage-key is-video" aria-hidden="true"></i>Videos</span><span><i class="storage-key is-photo" aria-hidden="true"></i>Photos</span></p>
+                  <ol id="storageRows" class="storage-rows" aria-label="Models by space"></ol>
+                  <p id="storageEmpty" class="subtle ranked-empty" hidden></p>
+                  <button id="storageMore" class="ghost-button small-button ranked-more-models" hidden>Show all models</button>
+                  <p class="subtle storage-scope">Counts the photos and videos the library lists. The trash, skipped files and any other files in the folders are not counted.</p>
+                </section>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- ============================== Bookmarks ============================== -->
         <section id="bookmarksMode" class="mode-panel" aria-label="Bookmarks">
           <div class="ranked-layout">
@@ -2444,5 +2481,6 @@
     <script src="/js/41-signals.js?v=16" defer></script>
     <script src="/js/42-smart.js?v=16" defer></script>
     <script src="/js/43-twitter.js?v=16" defer></script>
+    <script src="/js/44-storage.js?v=16" defer></script>
   </body>
 </html>

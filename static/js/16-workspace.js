@@ -17,7 +17,7 @@ const workspaceNames = { home: "Overview", duel: "Duel", rediscover: "Rediscover
   mosaic: "Mosaic", feed: "Feed", dangerous: "Swipe", dgrid: "Grid", djunk: "Junk", dsimilar: "Look-alikes",
   dfolders: "Folders", survivor: "Survivor", beat: "Beat", redlight: "Red light", dice: "Dice",
   ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights", downloads: "Downloads",
-  bookmarks: "Bookmarks" };
+  bookmarks: "Bookmarks", storage: "Storage" };
 // One grouping for the sidebar, the overview and the mode picker.
 const MODE_GROUPS = [
   { label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "rediscover"] },
@@ -25,7 +25,7 @@ const MODE_GROUPS = [
   { label: "Dangerous", modes: ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
   { label: "Sit back", modes: ["escalation", "session", "beat", "redlight", "dice", "mosaic"] },
   { label: "Your best", modes: ["ladder", "spotlight", "highlights"] },
-  { label: "Your library", modes: ["gallery", "ranked", "duel", "bookmarks", "downloads"] },
+  { label: "Your library", modes: ["gallery", "ranked", "duel", "bookmarks", "downloads", "storage"] },
 ];
 const MODE_TONES = { duel: "warm", rediscover: "violet", mosaic: "violet", escalation: "warm", session: "warm", dangerous: "danger",
   dgrid: "danger", djunk: "danger", dsimilar: "danger", dfolders: "danger", survivor: "danger",
@@ -34,7 +34,7 @@ const workspaceEyebrows = { home: "Your library", duel: "Your library", rediscov
   dangerous: "Dangerous", dgrid: "Dangerous", djunk: "Dangerous", dsimilar: "Dangerous", dfolders: "Dangerous", survivor: "Dangerous", mosaic: "Sit back", escalation: "Sit back", session: "Sit back",
   beat: "Sit back", redlight: "Sit back", dice: "Sit back", ladder: "Your best", spotlight: "Your best", highlights: "Your best",
   gallery: "Your library", ranked: "Your library", downloads: "Your library",
-  bookmarks: "Your library" };
+  bookmarks: "Your library", storage: "Your library" };
 
 function modeKey(mode) {
   const index = ALL_MODES.indexOf(mode);
