@@ -25,8 +25,6 @@ const state = {
   brokenStreak: 0,
   brokenCount: 0,
   history: { swipe: [], toktinder: [] },
-  seekDragging: false,
-  seekThrottle: 0,
   preloader: null,
   session: {
     running: false,
@@ -297,10 +295,6 @@ function cacheDom() {
     "toktinderRatingFilter",
     "toktinderUndoButton",
     "toktinderTransport",
-    "toktinderPlayToggle",
-    "toktinderSeek",
-    "toktinderTime",
-    "toktinderDuration",
     "toktinderAudioToggleButton",
     "toktinderAudioHint",
     "toktinderShuffleButton",
@@ -647,21 +641,9 @@ function bindEvents() {
   controls.toktinderCard.addEventListener("pointermove", onSwipePointerMove);
   controls.toktinderCard.addEventListener("pointerup", onSwipePointerUp);
   controls.toktinderCard.addEventListener("pointercancel", resetSwipeCard);
-  controls.toktinderVideo.addEventListener("loadedmetadata", () => {
-    syncToktinderVideoShape();
-    if (state.currentMode === "toktinder" && !document.hidden) {
-      applyToktinderAudio();
-      playWhenReady(controls.toktinderVideo, controls.toktinderVideo.dataset.loadToken, null);
-    }
-  });
   bindMediaErrorHandlers();
-  bindToktinderTransport();
-  controls.escalationVideo.addEventListener("loadedmetadata", configureEscalationVideo);
-  controls.escalationVideo.addEventListener("ended", () => {
-    if (state.currentMode === "escalation") {
-      refreshEscalationMedia(true);
-    }
-  });
+  bindToktinderPlayer();
+  bindEscalationPlayer();
 
   controls.escalationRestartButton.addEventListener("click", () => {
     startEscalation();

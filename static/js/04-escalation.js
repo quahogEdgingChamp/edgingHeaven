@@ -72,6 +72,26 @@ function refreshEscalationMedia(force) {
   scheduleEscalationSwap();
 }
 
+// The stage clip's player: loading, sound, resume and broken files. A
+// broken file (video or photo) or Skip on the overlay moves on to the next
+// pick without restarting the ramp.
+function bindEscalationPlayer() {
+  attachPlayer(controls.escalationVideo, {
+    mode: "escalation",
+    volumeKey: "escalationVideoVolume",
+    onReady: configureEscalationVideo,
+    onBroken: recoverEscalation,
+    onSkip: recoverEscalation,
+    onEnded: recoverEscalation,
+  });
+}
+
+function recoverEscalation() {
+  if (state.currentMode === "escalation") {
+    refreshEscalationMedia(true);
+  }
+}
+
 function scheduleEscalationSwap() {
   if (state.currentMode !== "escalation") {
     return;
@@ -98,7 +118,7 @@ function showEscalationPhoto(item) {
   }
 
   crossfadeStage(controls.escalationStage, escalationFadeMs());
-  releaseVideo(controls.escalationVideo);
+  playerFor(controls.escalationVideo).release();
 
   controls.escalationStage.dataset.activeKind = "photo";
   controls.escalationStage.dataset.path = item.path;
@@ -117,7 +137,7 @@ function loadEscalationVideoClip(chosen) {
       window.clearInterval(state.escalationBurstTimer);
       state.escalationBurstTimer = null;
     }
-    releaseVideo(video);
+    playerFor(video).release();
     return;
   }
 
@@ -132,35 +152,31 @@ function loadEscalationVideoClip(chosen) {
   controls.escalationPhoto.removeAttribute("src");
   controls.escalationPhoto.removeAttribute("data-path");
   controls.escalationPhoto.alt = "";
-  video.loop = false;
-  video.playsInline = true;
-  applyEscalationAudio();
-  loadVideoSource(video, chosen);
+  playerFor(video).load(chosen, {
+    loop: false,
+    // A marked moment when the clip has one, else somewhere past the intro.
+    start: (duration) => clipStart(chosen.path, duration, () =>
+      clampNumber(duration > 0 ? duration * (0.35 + Math.random() * 0.5) : 0, 0, Math.max(0, duration - 0.4))),
+    autoplay: () => state.currentMode === "escalation",
+  });
   markSeen(chosen.path);
 
   setLabel(controls.escalationName, chosen.name);
   setLabel(controls.escalationFolder, chosen.folder || "Library root");
 }
 
-function configureEscalationVideo() {
-  if (state.currentMode !== "escalation" || !controls.escalationVideo.src) {
+// The clip's metadata is in: its speed and burst follow the ramp as it is
+// now, not as it was when the clip was picked.
+function configureEscalationVideo(video) {
+  if (state.currentMode !== "escalation") {
     return;
   }
 
-  const video = controls.escalationVideo;
   const duration = Number.isFinite(video.duration) ? video.duration : 0;
   const progress = getEscalationProgress();
-  const speed = currentEscalationSpeed(progress);
-  // A marked moment when the clip has one, else somewhere past the intro.
-  const hotStart = clipStart(video.dataset.path, duration, () =>
-    clampNumber(duration > 0 ? duration * (0.35 + Math.random() * 0.5) : 0, 0, Math.max(0, duration - 0.4)));
-
-  video.playbackRate = speed;
-  applyEscalationAudio();
+  playerFor(video).setRate(currentEscalationSpeed(progress));
   restartEscalationBurst(duration, progress);
   updateEscalationTelemetry(progress);
-  // Land the seek and decode a frame before the sound starts.
-  playWhenReady(video, video.dataset.loadToken, hotStart);
 }
 
 function restartEscalationBurst(duration, progress) {
@@ -272,7 +288,7 @@ function clearEscalationMedia() {
   controls.escalationPhoto.removeAttribute("src");
   controls.escalationPhoto.removeAttribute("data-path");
   controls.escalationPhoto.alt = "";
-  releaseVideo(controls.escalationVideo);
+  playerFor(controls.escalationVideo).release();
 }
 
 /* Corner clips: up to two small videos over the Escalation stage (what the
@@ -287,8 +303,7 @@ function queueCornerRefresh() {
 
 function stopCornerClips() {
   window.clearTimeout(state.cornerRebuildTimer);
-  state.cornerSlots.forEach(({ video }) => releaseVideo(video));
-  controls.videoOverlay.querySelectorAll("video").forEach((video) => releaseVideo(video));
+  controls.videoOverlay.querySelectorAll("video").forEach((video) => playerFor(video).release());
   controls.videoOverlay.innerHTML = "";
   state.cornerSlots = [];
 }
@@ -302,18 +317,13 @@ function refreshCornerClips() {
     fragment.querySelector(".video-slot").classList.add(`corner-${index}`);
     controls.videoOverlay.appendChild(fragment);
     const video = controls.videoOverlay.lastElementChild.querySelector("video");
-
-    video.addEventListener("loadedmetadata", () => {
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      playWhenReady(video, video.dataset.loadToken, Math.random() * Math.max(0, duration - 0.25));
+    // Volume and muting stay with applyCornerVolume (quieter than the stage).
+    attachPlayer(video, {
+      mode: "escalation",
+      onBroken: () => loadCornerClip(video),
+      onSkip: () => loadCornerClip(video),
+      onEnded: () => loadCornerClip(video),
     });
-    video.addEventListener("loadeddata", noteMediaLoaded);
-    video.addEventListener("error", () => {
-      if (mediaErrorIsFatal(video) && reportBrokenMedia(video.dataset.path) && !brokenStreakExhausted("escalation")) {
-        loadCornerClip(video);
-      }
-    });
-    video.addEventListener("ended", () => loadCornerClip(video));
 
     state.cornerSlots.push({ video });
     loadCornerClip(video);
@@ -324,7 +334,7 @@ function refreshCornerClips() {
 function loadCornerClip(video) {
   const videos = getEscalationVideos();
   if (!videos.length) {
-    releaseVideo(video);
+    playerFor(video).release();
     return;
   }
   const busy = [controls.escalationVideo.dataset.path, ...state.cornerSlots.map((slot) => slot.video.dataset.path)].filter(Boolean);
@@ -332,11 +342,12 @@ function loadCornerClip(video) {
   if (!chosen) {
     return;
   }
-  video.loop = false;
-  video.playsInline = true;
-  loadVideoSource(video, chosen);
-  markSeen(chosen.path);
   applyCornerVolume();
+  playerFor(video).load(chosen, {
+    loop: false,
+    start: (duration) => Math.random() * Math.max(0, duration - 0.25),
+  });
+  markSeen(chosen.path);
 }
 
 // Corners sit a little under the stage clip so the main one leads.
@@ -354,9 +365,7 @@ function applyToktinderAudio() {
 }
 
 function applyEscalationAudio() {
-  controls.escalationVideo.volume = clampNumber(Number(state.settings.escalationVideoVolume ?? 0.32), 0, 1);
-  controls.escalationVideo.muted =
-    !state.audioUnlocked || Number(state.settings.escalationVideoVolume ?? 0.32) === 0;
+  playerFor(controls.escalationVideo).applyAudio();
 }
 
 function playCornerClips() {
@@ -366,27 +375,26 @@ function playCornerClips() {
 }
 
 function pauseToktinderVideo() {
-  controls.toktinderVideo.pause();
+  playerFor(controls.toktinderVideo).pause();
 }
 
 function pauseEscalationVideo() {
-  controls.escalationVideo.pause();
+  playerFor(controls.escalationVideo).pause();
 }
 
 function playToktinderVideo() {
-  if (state.currentMode !== "toktinder" || !controls.toktinderVideo.src) {
+  if (state.currentMode !== "toktinder") {
     return;
   }
   applyToktinderAudio();
-  controls.toktinderVideo.play().catch(() => {});
+  playerFor(controls.toktinderVideo).play();
 }
 
 function playEscalationVideo() {
-  if (state.currentMode !== "escalation" || !controls.escalationVideo.src) {
+  if (state.currentMode !== "escalation") {
     return;
   }
-  applyEscalationAudio();
-  controls.escalationVideo.play().catch(() => {});
+  playerFor(controls.escalationVideo).play();
 }
 
 function toggleVideoAudio() {

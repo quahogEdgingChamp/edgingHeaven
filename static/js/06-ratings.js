@@ -141,104 +141,30 @@ async function undoLastAction(mode) {
 }
 
 /* ==========================================================================
-   Video deck transport — scrub, play/pause, elapsed time
+   Video deck player — transport, double-tap jumps, errors
+
+   The shared player (05-player.js) wires the transport's data-pt parts
+   (play, time, seek, duration) and owns loading, resume and broken files.
+   What stays here is the deck's own: sound is on at full volume once
+   unlocked (no volume slider), the card's shape follows the clip, and a
+   broken file moves the deck on.
    ========================================================================== */
 
-function bindToktinderTransport() {
-  const video = controls.toktinderVideo;
-  const seek = controls.toktinderSeek;
-
-  // The card owns a swipe gesture; keep transport pointers away from it.
-  ["pointerdown", "pointermove", "pointerup"].forEach((type) => {
-    controls.toktinderTransport.addEventListener(type, (event) => event.stopPropagation());
+function bindToktinderPlayer() {
+  attachPlayer(controls.toktinderVideo, {
+    mode: "toktinder",
+    transport: controls.toktinderTransport,
+    gestures: true,
+    onReady: syncToktinderVideoShape,
+    onBroken: () => renderDeck("toktinder"),
   });
-
-  controls.toktinderPlayToggle.addEventListener("click", toggleToktinderPlayback);
-
-  const applySeek = () => {
-    if (!video.src || !Number.isFinite(video.duration)) {
-      return;
-    }
-    window.clearTimeout(state.seekThrottle);
-    state.seekThrottle = 0;
-    try {
-      video.currentTime = clampNumber(Number(seek.value), 0, Math.max(0, video.duration - 0.05));
-    } catch (error) {
-      console.debug("seek failed", error);
-    }
-  };
-
-  seek.addEventListener("pointerdown", () => {
-    state.seekDragging = true;
-  });
-  ["pointerup", "pointercancel"].forEach((type) => {
-    seek.addEventListener(type, () => {
-      state.seekDragging = false;
-      applySeek();
-    });
-  });
-
-  seek.addEventListener("input", () => {
-    state.seekDragging = true;
-    controls.toktinderTime.textContent = formatClock(Number(seek.value));
-    // Throttled, because every seek is a fresh range request to the server.
-    if (!state.seekThrottle) {
-      state.seekThrottle = window.setTimeout(() => {
-        state.seekThrottle = 0;
-        applySeek();
-      }, 140);
-    }
-  });
-
-  seek.addEventListener("change", () => {
-    state.seekDragging = false;
-    applySeek();
-  });
-
-  video.addEventListener("loadedmetadata", syncToktinderTransport);
-  video.addEventListener("timeupdate", syncToktinderTransport);
-  video.addEventListener("play", syncToktinderPlayButton);
-  video.addEventListener("pause", syncToktinderPlayButton);
-  video.addEventListener("emptied", syncToktinderTransport);
 }
 
 function toggleToktinderPlayback() {
-  const video = controls.toktinderVideo;
-  if (!video.src) {
-    return;
-  }
-  if (video.paused) {
+  if (controls.toktinderVideo.paused) {
     applyToktinderAudio();
-    video.play().catch(() => {});
-  } else {
-    video.pause();
   }
-  syncToktinderPlayButton();
-}
-
-function syncToktinderPlayButton() {
-  const paused = controls.toktinderVideo.paused;
-  controls.toktinderPlayToggle.textContent = paused ? "Play" : "Pause";
-  controls.toktinderPlayToggle.classList.toggle("active", paused);
-}
-
-function syncToktinderTransport() {
-  const video = controls.toktinderVideo;
-  const duration = Number.isFinite(video.duration) ? video.duration : 0;
-  const hasClip = !!video.src && duration > 0;
-
-  controls.toktinderTransport.hidden = !hasClip;
-  if (!hasClip) {
-    return;
-  }
-
-  controls.toktinderSeek.max = String(duration);
-  controls.toktinderDuration.textContent = formatClock(duration);
-  if (!state.seekDragging) {
-    controls.toktinderSeek.value = String(video.currentTime);
-    controls.toktinderTime.textContent = formatClock(video.currentTime);
-  }
-  syncToktinderPlayButton();
+  playerFor(controls.toktinderVideo).toggle();
 }
 
 function formatClock(seconds) {

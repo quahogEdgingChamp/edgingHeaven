@@ -233,11 +233,13 @@ function setDeckMedia(mode, item) {
 
   clearToktinderVideoShape();
   cancelPendingMark();
-  controls.toktinderVideo.loop = true;
-  controls.toktinderVideo.playsInline = true;
   applyToktinderAudio();
-  loadVideoSource(controls.toktinderVideo, item);
-  syncToktinderTransport();
+  playerFor(controls.toktinderVideo).load(item, {
+    loop: true,
+    // The deck can be rendered while another mode is on screen; the clip
+    // then waits for the deck to be opened.
+    autoplay: () => state.currentMode === "toktinder" && !document.hidden,
+  });
   renderSeekMarks();
 }
 
@@ -255,8 +257,7 @@ function clearDeckMedia(mode) {
   }
 
   clearToktinderVideoShape();
-  releaseVideo(controls.toktinderVideo);
-  syncToktinderTransport();
+  playerFor(controls.toktinderVideo).release();
 }
 
 function swipeCardControl(mode) {

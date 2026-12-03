@@ -381,13 +381,13 @@
                 <span class="stamp stamp-up">Love</span>
                 <video id="toktinderVideo" playsinline preload="metadata"></video>
                 <div id="toktinderTransport" class="video-transport">
-                  <button id="toktinderPlayToggle" class="transport-button" aria-label="Play or pause">Pause</button>
-                  <span id="toktinderTime" class="transport-time">0:00</span>
+                  <button id="toktinderPlayToggle" class="transport-button" data-pt="play" aria-label="Play or pause">Pause</button>
+                  <span id="toktinderTime" class="transport-time" data-pt="time">0:00</span>
                   <div class="seek-wrap">
                     <div id="toktinderSeekMarks" class="seek-marks" aria-hidden="true"></div>
-                    <input id="toktinderSeek" class="transport-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
+                    <input id="toktinderSeek" class="transport-seek" data-pt="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
                   </div>
-                  <span id="toktinderDuration" class="transport-time">0:00</span>
+                  <span id="toktinderDuration" class="transport-time" data-pt="duration">0:00</span>
                   <button id="toktinderMarkButton" class="transport-button mark-button" hidden>Mark</button>
                 </div>
                 <div class="stage-meta">
