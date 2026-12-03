@@ -17,3 +17,11 @@ Python 3.14 stdlib server behind `tailscale serve`).
   local scan (10 files) · checked 2026-12-03
 - HEVC (hvc1) files play on the user's phone: 81 in the library, none in the error log.
   playback.jsonl · checked 2026-12-03
+
+## Design direction · chosen 2026-12-03
+- Direction: Material 3 for phones (tonal surfaces, 48 px targets, bottom navigation bar on browse pages, bottom sheets); IBM Carbon density for list pages (40-48 px rows, 14 px text, icon + label + colour status); Apple HIG / YouTube conventions for video (controls over a scrim, seek on release, double-tap ±10 s, resume without asking).
+  m3.material.io (JS-rendered: numbers partly unverified), carbondesignsystem.com/llms.txt, developer.apple.com/design/human-interface-guidelines/playing-video.md, 9to5google.com 2025-10-14 (YouTube player) · checked 2026-12-03
+- Closest shipped reference: Immich web (dark #0A0A0A / surface #212121 / text #E5E7EB, pale accent, tonal depth, 8 px radii), github.com/immich-app/immich web/src/app.css · checked 2026-12-03. Kept this app's own three palettes (Tidal, Velvet, Fern) rather than copying.
+- Tokens added (static/styles.css): --fs-label 12, --fs-label-lg 13, --fs-body 14, --fs-body-lg 15 (phone body), --fs-title 16, --fs-title-lg 20, --fs-headline 24, --fs-display 28 px; --dur-short 150 ms, --dur-medium 250 ms, --ease-standard cubic-bezier(.2,0,0,1). Radii unchanged (8/12/16/22/full).
+- Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
+- Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
