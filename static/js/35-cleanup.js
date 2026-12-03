@@ -1522,12 +1522,12 @@ async function renderFrameStrip(item) {
       cell.button.disabled = false;
       cell.button.addEventListener("click", () => {
         try {
-          main.currentTime = cell.at;
+          playerFor(main).seek(cell.at);
         } catch {
           return;
         }
         main.muted = !state.audioUnlocked;
-        main.play().catch(() => {});
+        playerFor(main).play();
       });
     });
     let misses = 0;
@@ -1573,9 +1573,8 @@ function cycleSwipeSpeed() {
 }
 
 function applySwipeSpeed() {
-  const video = el("dangerousVideo");
-  video.defaultPlaybackRate = swipeSpeed;
-  video.playbackRate = swipeSpeed;
+  // Through the player, so a resumed or retried clip keeps the speed too.
+  playerFor(el("dangerousVideo")).setRate(swipeSpeed);
   el("dangerousSpeed").textContent = `${swipeSpeed}×`;
   el("dangerousSpeed").setAttribute("aria-label", `Playback speed ${swipeSpeed} times`);
 }
@@ -1679,7 +1678,6 @@ function bindCleanup() {
   el("dangerousLove").addEventListener("click", () => actDangerous("love"));
   el("dangerousBlitzButton").addEventListener("click", toggleBlitz);
   el("dangerousSpeed").addEventListener("click", cycleSwipeSpeed);
-  el("dangerousVideo").addEventListener("loadedmetadata", applySwipeSpeed);
 
   // Every Dangerous drawer is described in its markup (data-setting).
   const onChange = (mode) => (key) => {

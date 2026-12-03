@@ -205,8 +205,8 @@ function bindDangerousTransport() {
     gestures: true,
     onBroken: dropBrokenDangerous,
   });
-  // The player's play button counts as the tap that unlocks sound. Follow
-  // it here, where muting is decided, and relabel the sound buttons.
+  // Sound is the app-wide switch: whatever starts the clip, it plays muted
+  // or not as that switch says, and the sound buttons say the same.
   video.addEventListener("play", () => {
     video.muted = !state.audioUnlocked;
     syncAudioButton();

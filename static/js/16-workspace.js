@@ -82,7 +82,7 @@ function initWorkspace() {
   const toggleDangerousSound = () => {
     toggleVideoAudio();
     el("dangerousVideo").muted = !state.audioUnlocked;
-    if (!el("dangerousVideo").hidden) el("dangerousVideo").play().catch(() => {});
+    if (!el("dangerousVideo").hidden) playerFor(el("dangerousVideo")).play();
   };
   el("dangerousSound").addEventListener("click", toggleDangerousSound);
   el("dangerousMuteToggle").addEventListener("click", toggleDangerousSound);
@@ -96,9 +96,6 @@ function initWorkspace() {
   el("dangerousKeptHide").addEventListener("click", () => {
     setDangerousHideKept(true);
     toast("Files you already kept are hidden again.");
-  });
-  el("dangerousVideo").addEventListener("loadedmetadata", () => {
-    if (state.currentMode === "dangerous") playWhenReady(el("dangerousVideo"), el("dangerousVideo").dataset.loadToken);
   });
   el("dangerousImage").addEventListener("load", preloadDangerous);
   el("dangerousVideo").addEventListener("loadeddata", preloadDangerous);
@@ -126,7 +123,9 @@ function initWorkspace() {
     if (drag && event.type === "pointerup" && Math.abs(drag.dx) > Math.min(100, card.clientWidth * .22)) {
       actDangerous(drag.dx > 0 ? "keep" : "delete");
     } else if (drag?.onVideo && event.type === "pointerup" && Math.abs(drag.dx) < 8) {
-      toggleDangerousPlayback();
+      // Through the player, so a double tap on a side (a 10 s jump) does not
+      // also pause and resume the clip.
+      playerFor(el("dangerousVideo")).tapToggle(event.clientX, toggleDangerousPlayback);
     }
   };
   card.addEventListener("pointerup", finish);
@@ -143,7 +142,7 @@ function initWorkspace() {
       flushWatch(true);
     }
     if (!document.hidden && !state.locked && state.currentMode === "dangerous" && !el("dangerousVideo").hidden) {
-      playWhenReady(el("dangerousVideo"), el("dangerousVideo").dataset.loadToken);
+      playerFor(el("dangerousVideo")).play();
     }
     syncWakeLock();
   });
