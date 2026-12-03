@@ -48,6 +48,19 @@ class FastStartTests(unittest.TestCase):
                     for size in (1, 13, 50, len(original) - start):
                         self.assertEqual(b"".join(read_chunks(io.BytesIO(original), view, start, size)), whole[start:start+size])
 
+    def test_stray_bytes_after_the_last_box_still_get_a_fast_start_view(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "movie.mp4"
+            ftyp, media, moov, _ = movie_fixture(trailer=False)
+            original = ftyp + media + moov + b"\0\0\0"
+            path.write_bytes(original)
+            view = layout(path, len(original), path.stat().st_mtime_ns)
+            self.assertIsNotNone(view)
+            whole = b"".join(read_chunks(io.BytesIO(original), view, 0, len(original)))
+            self.assertEqual(len(whole), len(original))
+            self.assertEqual(whole[len(ftyp) + 4:len(ftyp) + 8], b"moov")
+            self.assertTrue(whole.endswith(media + b"\0\0\0"))
+
     def test_unsupported_files_fall_back(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "movie.mp4"

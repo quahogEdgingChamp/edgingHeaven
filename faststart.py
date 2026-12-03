@@ -91,6 +91,11 @@ def layout(path, size, mtime_ns):
         with path.open("rb") as handle:
             pos, boxes = 0, []
             while pos < size and len(boxes) < 4096:
+                # Fewer bytes than a box header after the last whole box:
+                # stray bytes some downloaders leave. Browsers ignore them;
+                # they ride along at the end of the last segment.
+                if boxes and size - pos < 8:
+                    break
                 handle.seek(pos)
                 header = handle.read(16)
                 length, kind = struct.unpack_from(">I4s", header)
@@ -104,7 +109,7 @@ def layout(path, size, mtime_ns):
                     return None
                 boxes.append((pos, length, kind))
                 pos += length
-            if pos != size or any(b[2] in {b"moof", b"sidx", b"mfra"} for b in boxes):
+            if size - pos >= 8 or any(b[2] in {b"moof", b"sidx", b"mfra"} for b in boxes):
                 return None
             movies = [b for b in boxes if b[2] == b"moov"]
             media = [b for b in boxes if b[2] == b"mdat"]
