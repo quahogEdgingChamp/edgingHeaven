@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -389,6 +390,42 @@ with tempfile.TemporaryDirectory(prefix="heaven-features-") as tmp:
         page.click("#bmGrid .bm-card button:has-text('Open')")
         page.wait_for_function(f"state.currentMode === 'ranked' && state.ranked.model === {json.dumps(have_model)}", timeout=5000)
         check("Open goes to that model's page", True)
+
+        # ---- The shared player in Feed, Mosaic and the lightbox
+        page.evaluate("() => setMode('feed')")
+        active = "controls.feedScroller.querySelector(`.feed-item[data-index=\"${state.feed.activeIndex}\"] video`)"
+        page.wait_for_function(f"(() => {{ const v = {active}; return v && !v.paused && v.currentTime > 0.3; }})()", timeout=15000)
+        start = page.evaluate(f"(() => {{ const v = {active}; return {{ player: !!playerFor(v), t: v.currentTime }}; }})()")
+        page.wait_for_timeout(700)
+        later = page.evaluate(f"{active}.currentTime")
+        check("Feed's active clip has a player and plays", start["player"] and later > start["t"], (start, later))
+        before = page.evaluate(f"(() => {{ const v = {active}; v.loop = true; playerFor(v).resume({{ force: true }}); return {{ t: v.currentTime, src: v.getAttribute('src') }}; }})()")
+        page.wait_for_function(f"(() => {{ const v = {active}; return v.readyState >= 2 && !v.paused && !v.seeking; }})()", timeout=10000)
+        after = page.evaluate(f"(() => {{ const v = {active}; return {{ t: v.currentTime, src: v.getAttribute('src') }}; }})()")
+        page.wait_for_timeout(700)
+        moving = page.evaluate(f"{active}.currentTime")
+        check("a forced resume reloads with &resume=1 and carries on near the same second",
+              before["src"].endswith("&resume=1") and abs(after["t"] - before["t"]) < 1.5 and moving != after["t"], (before, after, moving))
+        page.evaluate("() => pauseFeed()")
+
+        # A tile is handed a file that returns garbage bytes: one retry, then
+        # it is reported broken and the tile gets another file.
+        bad = videos[-1]["path"]
+        page.route(lambda u: "/media?" in u and parse_qs(urlsplit(u).query).get("path") == [bad],
+                   lambda route: route.fulfill(status=200, content_type="video/webm", body=b"\x00not a video" * 512))
+        page.evaluate("() => { state.settings.mosaicIncludePhotos = false; invalidateMediaPools(); setMode('mosaic'); }")
+        page.wait_for_function("state.mosaic.tiles.length && state.mosaic.tiles.every(t => t.video.getAttribute('src'))", timeout=10000)
+        page.evaluate(f"() => {{ const t = state.mosaic.tiles[0]; window.clearTimeout(t.timer); t.player.load(state.library.videos.find(i => i.path === {json.dumps(bad)}), {{ loop: true }}); }}")
+        page.wait_for_function(f"state.brokenPaths.has({json.dumps(bad)}) && state.mosaic.tiles[0].video.dataset.path && state.mosaic.tiles[0].video.dataset.path !== {json.dumps(bad)}", timeout=10000)
+        check("a Mosaic tile that cannot decode is reported broken and swapped", True)
+        page.unroute_all()
+        page.evaluate("() => setMode('gallery')")
+
+        page.wait_for_function("state.gallery.items.some(i => i.kind === 'video')", timeout=10000)
+        page.evaluate("() => openLightbox(state.gallery.items.findIndex(i => i.kind === 'video'))")
+        page.wait_for_function("!controls.lightboxVideo.paused && controls.lightboxVideo.currentTime > 0.3", timeout=15000)
+        check("the lightbox video plays through its player", page.evaluate("playerFor(controls.lightboxVideo).options.gestures === true"))
+        page.evaluate("() => closeLightbox()")
 
         # ---- Toy: handshake, levels while Escalation runs, stop on leaving
         try:

@@ -32,9 +32,6 @@ function startMosaic() {
   // to `auto` rows the grid sizes to whatever the clips happen to decode to.
   controls.mosaicStage.style.setProperty("--mosaic-cols", String(columns));
   controls.mosaicStage.style.setProperty("--mosaic-rows", String(rows));
-  controls.mosaicStage.querySelectorAll("video").forEach(releaseVideo);
-  controls.mosaicStage.innerHTML = "";
-  state.mosaic.tiles = [];
 
   if (!items.length) {
     controls.mosaicStatus.textContent =
@@ -54,11 +51,12 @@ function startMosaic() {
       timer: null,
       index,
     };
-    tile.video.addEventListener("error", () => {
-      if (mediaErrorIsFatal(tile.video)) {
-        reportBrokenMedia(tile.video.dataset.path);
-        swapMosaicTile(tile);
-      }
+    // No volumeKey: applyMosaicAudio decides which one tile is heard. A
+    // file that will not play, or Skip on the tile, puts another in its place.
+    tile.player = attachPlayer(tile.video, {
+      mode: "mosaic",
+      onBroken: () => swapMosaicTile(tile),
+      onSkip: () => swapMosaicTile(tile),
     });
     element.addEventListener("click", () => setMosaicAudioTile(index));
     state.mosaic.tiles.push(tile);
@@ -72,7 +70,7 @@ function startMosaic() {
 function stopMosaic() {
   state.mosaic.tiles.forEach((tile) => {
     window.clearTimeout(tile.timer);
-    releaseVideo(tile.video);
+    tile.player.release();
   });
   state.mosaic.tiles = [];
   controls.mosaicStage.innerHTML = "";
@@ -127,7 +125,7 @@ function swapMosaicTile(tile) {
   }
 
   if (chosen.kind === "photo") {
-    releaseVideo(tile.video);
+    tile.player.release();
     tile.video.hidden = true;
     tile.image.hidden = false;
     tile.image.dataset.path = chosen.path;
@@ -137,17 +135,10 @@ function swapMosaicTile(tile) {
     tile.image.removeAttribute("src");
     tile.image.removeAttribute("data-path");
     tile.video.hidden = false;
-    tile.video.loop = true;
-    tile.video.playsInline = true;
-    const token = loadVideoSource(tile.video, chosen);
-    tile.video.addEventListener(
-      "loadedmetadata",
-      () => {
-        const duration = Number.isFinite(tile.video.duration) ? tile.video.duration : 0;
-        playWhenReady(tile.video, token, clipStart(chosen.path, duration, () => (duration > 4 ? Math.random() * (duration - 2) : 0)));
-      },
-      { once: true }
-    );
+    tile.player.load(chosen, {
+      loop: true,
+      start: (duration) => clipStart(chosen.path, duration, () => (duration > 4 ? Math.random() * (duration - 2) : 0)),
+    });
   }
 
   tile.element.title = chosen.name;

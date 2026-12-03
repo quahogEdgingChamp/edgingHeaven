@@ -30,7 +30,7 @@ function rebuildFeed() {
   state.feed.rendered = 0;
   state.feed.activeIndex = -1;
   state.feed.dirty = false;
-  controls.feedScroller.querySelectorAll("video").forEach(releaseVideo);
+  controls.feedScroller.querySelectorAll("video").forEach((video) => playerFor(video)?.release());
   controls.feedScroller.innerHTML = "";
 
   if (!state.feed.items.length) {
@@ -75,16 +75,18 @@ function appendFeedBatch() {
     // A looping clip never fires `ended`, so the two settings are the same
     // switch seen from either side.
     video.loop = !state.settings.feedAutoAdvance;
-    video.addEventListener("ended", () => {
-      if (state.settings.feedAutoAdvance && Number(article.dataset.index) === state.feed.activeIndex) {
-        scrollFeedTo(index + 1);
-      }
-    });
-    video.addEventListener("error", () => {
-      if (mediaErrorIsFatal(video)) {
-        reportBrokenMedia(video.dataset.path);
-        state.feed.dirty = true;
-      }
+    // No volumeKey: applyFeedAudio keeps every clip but the active one muted.
+    // No gestures: a double tap on the clip keeps it (below).
+    attachPlayer(video, {
+      mode: "feed",
+      onEnded: () => {
+        if (state.settings.feedAutoAdvance && Number(article.dataset.index) === state.feed.activeIndex) {
+          scrollFeedTo(index + 1);
+        }
+      },
+      // The player has already reported it and moved on; the next rebuild
+      // leaves it out.
+      onBroken: () => { state.feed.dirty = true; },
     });
 
     article.querySelector(".feed-keep").addEventListener("click", () => rateFeedItem(index, "like"));
@@ -158,30 +160,32 @@ function activateFeedItem(index, force) {
   controls.feedScroller.querySelectorAll(".feed-item").forEach((article) => {
     const position = Number(article.dataset.index);
     const video = article.querySelector("video");
+    const player = playerFor(video);
     const distance = Math.abs(position - index);
 
     if (distance > 1) {
       video.preload = "none";
-      releaseVideo(video);
+      player.release();
       return;
     }
     if (!video.getAttribute("src")) {
       const item = state.feed.items[position];
       if (item) {
-        video.loop = !state.settings.feedAutoAdvance;
-        video.preload = position === index ? "auto" : "metadata";
-        loadVideoSource(video, item);
-        video.preload = position === index ? "auto" : "metadata";
+        // Loaded paused; the active clip is started below, so a neighbour
+        // that becomes active later starts the same way.
+        player.load(item, {
+          loop: !state.settings.feedAutoAdvance,
+          autoplay: false,
+          preload: position === index ? "auto" : "metadata",
+        });
       }
     }
     if (position === index) {
       video.preload = "auto";
-    }
-    if (position === index) {
       applyFeedAudio();
       watchBegin("feed", state.feed.items[position]?.path, video);
       markSeen(state.feed.items[position]?.path);
-      playWhenReady(video, video.dataset.loadToken, null);
+      player.play();
     } else {
       video.pause();
     }
