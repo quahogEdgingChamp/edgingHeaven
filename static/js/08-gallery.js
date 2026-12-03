@@ -360,10 +360,9 @@ function openLightbox(index) {
     } else {
       controls.lightboxVideo.removeAttribute("poster");
     }
-    loadVideoSource(controls.lightboxVideo, item);
-    playWhenReady(controls.lightboxVideo, controls.lightboxVideo.dataset.loadToken, null);
+    playerFor(controls.lightboxVideo).load(item);
   } else {
-    releaseVideo(controls.lightboxVideo);
+    playerFor(controls.lightboxVideo).release();
     controls.lightboxImage.src = mediaUrl(item.path);
     controls.lightboxImage.alt = item.name;
   }
@@ -379,6 +378,10 @@ function openLightbox(index) {
 // Touch: swipe sideways for the next file, down to close. The bottom of a
 // video is left alone so its own scrubber still works.
 function bindLightboxGestures() {
+  // The lightbox keeps the browser's own controls, so no transport bar; the
+  // player adds double-tap left/right to jump. A file that will not play is
+  // reported broken and the lightbox steps on (skipOnScreen).
+  attachPlayer(controls.lightboxVideo, { gestures: true });
   const stage = controls.galleryLightbox.querySelector(".lightbox-media");
   let drag = null;
   const media = () => (controls.lightboxImage.hidden ? controls.lightboxVideo : controls.lightboxImage);
@@ -423,7 +426,7 @@ function closeLightbox() {
   cancelPendingMark();
   controls.galleryLightbox.hidden = true;
   document.body.classList.toggle("drawer-open", !!state.activeDrawer);
-  releaseVideo(controls.lightboxVideo);
+  playerFor(controls.lightboxVideo).release();
   controls.lightboxImage.removeAttribute("src");
   state.gallery.lightboxIndex = -1;
   if (state.lightboxOpener?.getClientRects().length) state.lightboxOpener.focus({ preventScroll: true });
