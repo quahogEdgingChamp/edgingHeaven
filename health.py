@@ -105,7 +105,11 @@ def _walk_top_level(handle, size):
         handle.seek(pos)
         header = handle.read(16)
         if len(header) < 8:
-            return boxes, "short"
+            # A few stray bytes after the last whole box (some downloaders
+            # leave them) are too short to be a box at all; browsers never
+            # read them, and such files play. 50 of 53 "unfinished" MP4s in
+            # the real library were this.
+            return boxes, (None if boxes else "short")
         length, kind = struct.unpack_from(">I4s", header)
         minimum = 8
         if length == 1:

@@ -113,6 +113,11 @@ class CheckFileTests(unittest.TestCase):
         self.assertIn("no index", check_file(no_index, no_index.stat().st_size)["detail"])
         blank = write(self.dir, "blank.mp4", b"\0" * 4096)
         self.assertEqual(kind_of(blank), ("incomplete", "error"))
+        # A few stray bytes after the last box (too short to be a box) are
+        # not a cut: most "unfinished" files in the real library were this.
+        for stray in (1, 4, 7):
+            self.assertEqual(kind_of(write(self.dir, f"stray{stray}.mp4", movie(fast_start=True) + b"\0" * stray)), (None, None), stray)
+            self.assertEqual(kind_of(write(self.dir, f"strayend{stray}.mp4", movie() + b"\0" * stray)), (None, None), stray)
         # Junk after a whole movie does not stop it playing.
         self.assertEqual(kind_of(write(self.dir, "tail.mp4", movie() + b"\xff\xfe" * 20)), (None, None))
 
