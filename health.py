@@ -162,7 +162,11 @@ def check_mp4(path: Path, size: int, handle):
     if problem == "garbage" and not boxes:
         return _issue("unsupported", f"Not a real {path.suffix[1:].upper()}: the file does not start like one, so browsers cannot play it.")
     if problem == "short":
-        return _issue("incomplete", "Unfinished download: the file ends early.")
+        # The last box is the one cut off. With the index (moov) whole before
+        # it, browsers play up to the cut; without it, nothing plays.
+        if b"moov" in kinds[:-1]:
+            return _issue("incomplete", "Unfinished download: the file ends early. It may play up to where it stops.")
+        return _issue("incomplete", "Unfinished download: the file ends early, before its index (moov box), so nothing can play it.")
     if problem == "garbage" and not {b"moov", b"mdat"} <= set(kinds):
         return _issue("incomplete", "Damaged: part of the file is not where its index says (an unfinished or broken copy).")
     # Junk after a complete movie (some downloaders append to the file) does

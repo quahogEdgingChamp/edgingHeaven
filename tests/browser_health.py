@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
               and "ffmpeg, which is not installed" in stream.get("text", ""), stream)
         cut = rows.get("bella/cut.mp4", {})
         check("the cut MP4 is an unfinished download", cut.get("status") == "Can't play"
-              and cut.get("text") == "Unfinished download: the file ends early.", cut)
+              and cut.get("text") == "Unfinished download: the file ends early. It may play up to where it stops.", cut)
         check("rows say where and how big", stream.get("meta", "").startswith("bella · ") and "KB" in stream.get("meta", ""), stream.get("meta"))
         drops = rows.get("alice_example/clip_01.webm", {})
         check("dropped connections blame the network", drops.get("status") == "Keeps failing"
@@ -206,9 +206,9 @@ with tempfile.TemporaryDirectory() as tmp:
             return real_check(path, size)
         health.check_file = counted
         (media / "bella" / "cut.mp4").write_bytes(movie(fast_start=True))
-        pg.click("#healthScan")
+        with pg.expect_response("**/api/health/scan"):
+            pg.click("#healthScan")
         pg.wait_for_function("document.querySelector('#healthNote').textContent.startsWith('Last checked')", timeout=30000)
-        pg.wait_for_timeout(200)
         check("a second check reads only the changed file", calls == ["cut.mp4"], calls)
         check("the fixed file left the list", "bella/cut.mp4" not in shown(), shown())
         health.check_file = slow_check

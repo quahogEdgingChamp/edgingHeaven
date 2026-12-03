@@ -103,7 +103,11 @@ class CheckFileTests(unittest.TestCase):
         whole = movie(fast_start=True)
         cut = write(self.dir, "cut.mp4", whole[:-50])
         self.assertEqual(kind_of(cut), ("incomplete", "error"))
-        self.assertIn("ends early", check_file(cut, cut.stat().st_size)["detail"])
+        self.assertIn("ends early. It may play up to where it stops", check_file(cut, cut.stat().st_size)["detail"])
+        # moov last, and cut: no index at all.
+        tail_cut = write(self.dir, "tailcut.mp4", movie()[:-30])
+        self.assertEqual(kind_of(tail_cut), ("incomplete", "error"))
+        self.assertIn("before its index", check_file(tail_cut, tail_cut.stat().st_size)["detail"])
         no_index = write(self.dir, "noindex.mp4", atom(b"ftyp", b"isom0000") + atom(b"mdat", b"x" * 100))
         self.assertEqual(kind_of(no_index), ("incomplete", "error"))
         self.assertIn("no index", check_file(no_index, no_index.stat().st_size)["detail"])
