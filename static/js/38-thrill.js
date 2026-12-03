@@ -457,31 +457,37 @@ function nextRewardEntry() {
   if (isVideo) {
     image.removeAttribute("src");
     video.muted = !state.audioUnlocked;
-    const token = loadVideoSource(video, entry.item);
-    video.addEventListener("loadedmetadata", () => {
-      if (thrill.reward !== reward || reward.entry !== entry) return;
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const start = entry.start ?? (duration > 8 ? duration * (0.2 + Math.random() * 0.5) : 0);
-      playWhenReady(video, token, start);
-    }, { once: true });
+    playerFor(video).load(entry.item, {
+      start: duration => entry.start ?? (duration > 8 ? duration * (0.2 + Math.random() * 0.5) : 0),
+      autoplay: () => thrill.reward === reward && reward.entry === entry,
+    });
   } else {
-    releaseVideo(video);
+    playerFor(video).release();
     image.src = mediaUrl(entry.item.path);
     // Photos change every few seconds; one photo alone just stays.
     if (reward.list.length > 1) reward.photoTimer = window.setTimeout(nextRewardEntry, 5000);
   }
 }
 
-function rewardVideoTime() {
+function rewardVideoTime(video) {
   const reward = thrill.reward;
   const entry = reward?.entry;
-  const video = el("rewardVideo");
   if (!entry || entry.item.kind !== "video" || entry.end == null) return;
   // A marked moment ends where you marked it; the next one follows.
   if (video.currentTime >= entry.end - 0.06) {
     if (reward.list.length > 1) nextRewardEntry();
     else video.currentTime = entry.start;
   }
+}
+
+// A clip that cannot be played is reported broken by the player; the reward
+// goes on with the rest of its list, or ends if that was the only one.
+function dropBrokenReward(item) {
+  const reward = thrill.reward;
+  if (!reward) return;
+  reward.list = reward.list.filter((entry) => entry.item.path !== item?.path);
+  if (reward.list.length) nextRewardEntry();
+  else endReward();
 }
 
 function tickReward() {
@@ -503,7 +509,7 @@ function endReward() {
   window.clearInterval(reward.timer);
   window.clearTimeout(reward.photoTimer);
   el("rewardOverlay").hidden = true;
-  releaseVideo(el("rewardVideo"));
+  playerFor(el("rewardVideo")).release();
   el("rewardImage").removeAttribute("src");
   if (DANGEROUS_MODES.includes(state.currentMode) && !document.hidden) {
     reward.paused.forEach((video) => video.isConnected && video.getAttribute("src") && video.play().catch(() => {}));
@@ -526,8 +532,7 @@ function rewardKeys(event) {
     event.stopImmediatePropagation();
     if (event.key === "Escape" || event.key === "Enter") endReward();
     else if (event.key === " ") {
-      const video = el("rewardVideo");
-      if (!video.hidden) video.paused ? video.play().catch(() => {}) : video.pause();
+      if (!el("rewardVideo").hidden) playerFor(el("rewardVideo")).toggle();
     }
     return;
   }
@@ -543,8 +548,12 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("keydown", rewardKeys, true);
   document.querySelectorAll("[data-reward-play]").forEach((button) => button.addEventListener("click", () => playReward(false)));
   el("rewardDone").addEventListener("click", endReward);
-  el("rewardVideo").addEventListener("timeupdate", rewardVideoTime);
-  el("rewardVideo").addEventListener("ended", () => thrill.reward && nextRewardEntry());
+  // Sound follows the app-wide switch (set in nextRewardEntry), so no volumeKey.
+  attachPlayer(el("rewardVideo"), {
+    onTime: rewardVideoTime,
+    onEnded: () => thrill.reward && nextRewardEntry(),
+    onBroken: dropBrokenReward,
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !state.locked) thrillEnter();
   });

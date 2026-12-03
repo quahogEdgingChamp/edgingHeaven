@@ -204,6 +204,57 @@ with tempfile.TemporaryDirectory(prefix="heaven-kept-") as tmp:
         wait_saved(page)
         check("and the server has all four on", all(server_switches().values()), server_switches())
 
+        page.close()
+
+        # ---- the Swipe video runs on the shared player (05-player.js)
+        page = new_page()
+        page.goto(url)
+        enter_pin(page)
+        page.wait_for_function("state.library.videos.length > 0", timeout=10000)
+        clips_model = folders[1].name
+        page.evaluate(f"() => {{ state.settings.dangerousKind = 'video'; sortModelInDangerous({clips_model!r}); }}")
+        page.wait_for_function("state.currentMode === 'dangerous' && dangerous.items.length >= 3 && dangerous.items.every(i => i.kind === 'video')")
+        page.wait_for_function("(() => { const v = el('dangerousVideo'); return !v.paused && v.currentTime > 0.3; })()", timeout=15000)
+        check("the Swipe video has a player and plays", page.evaluate("playerFor(el('dangerousVideo'))?.item?.path === dangerous.items[dangerous.index].path"))
+        page.click("#dangerousPlayToggle")
+        # The label follows the element's pause event, a moment after .paused.
+        page.wait_for_function("el('dangerousVideo').paused && el('dangerousPlayToggle').textContent === 'Play'")
+        check("the transport's play button pauses", True)
+        page.click("#dangerousPlayToggle")
+        page.wait_for_function("!el('dangerousVideo').paused && el('dangerousPlayToggle').textContent === 'Pause'")
+        check("and plays again", True)
+        target = page.evaluate("""() => {
+            const v = el('dangerousVideo'), seek = el('dangerousSeek');
+            seek.value = String(v.duration * 0.6);
+            seek.dispatchEvent(new Event('change'));
+            return v.duration * 0.6;
+        }""")
+        page.wait_for_function(f"Math.abs(el('dangerousVideo').currentTime - {target}) < 1")
+        check("the seek bar moves the clip on change", True)
+        before = page.evaluate("(() => { const v = el('dangerousVideo'); playerFor(v).resume({ force: true }); return v.currentTime; })()")
+        check("a forced resume reloads with &resume=1", "&resume=1" in page.evaluate("el('dangerousVideo').getAttribute('src')"))
+        page.wait_for_function(f"(() => {{ const v = el('dangerousVideo'); return v.readyState >= 2 && !v.paused && Math.abs(v.currentTime - {before}) < 1.5; }})()", timeout=15000)
+        check("and carries on near the same second", True)
+
+        # A clip whose bytes are garbage: one retry, then broken, and the deck moves on.
+        bad = page.evaluate("dangerous.items[dangerous.index + 1].path")
+        counts = page.evaluate("[dangerous.kept, dangerous.deleted]")
+        from urllib.parse import parse_qs, urlparse
+
+        def garbage(route):
+            if parse_qs(urlparse(route.request.url).query).get("path", [""])[0] == bad:
+                route.fulfill(status=200, content_type="video/webm", body=b"not a video " * 4000)
+            else:
+                route.continue_()
+        page.route("**/media?*", garbage)
+        page.click("#dangerousSkip")
+        page.wait_for_function(f"state.brokenPaths.has({bad!r})", timeout=15000)
+        check("a garbage clip ends in state.brokenPaths", True)
+        page.wait_for_function(f"dangerous.items[dangerous.index]?.path !== {bad!r} && !dangerous.items.some(i => i.path === {bad!r})")
+        check("the deck moves on past it", page.evaluate(f"el('dangerousVideo').dataset.path !== {bad!r}"))
+        check("without counting it kept or deleted", page.evaluate("[dangerous.kept, dangerous.deleted]") == counts)
+        page.unroute("**/media?*")
+
         check("nothing touched trash", not trash_calls)
         check("no page errors", not errors, errors)
         browser.close()

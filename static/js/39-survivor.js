@@ -169,7 +169,7 @@ function renderSurvivor() {
     const video = side.querySelector("video");
     side.classList.remove("won", "lost", "is-champ");
     if (!fighting || !item) {
-      releaseVideo(video);
+      playerFor(video).release();
       image.removeAttribute("src");
       return;
     }
@@ -179,13 +179,11 @@ function renderSurvivor() {
     if (isVideo) {
       image.removeAttribute("src");
       video.muted = true;
-      const token = loadVideoSource(video, item);
-      video.addEventListener("loadedmetadata", () => {
-        const duration = Number.isFinite(video.duration) ? video.duration : 0;
-        playWhenReady(video, token, clipStart(item.path, duration, duration > 6 ? duration * (0.2 + Math.random() * 0.5) : 0));
-      }, { once: true });
+      playerFor(video).load(item, {
+        start: duration => clipStart(item.path, duration, duration > 6 ? duration * (0.2 + Math.random() * 0.5) : 0),
+      });
     } else {
-      releaseVideo(video);
+      playerFor(video).release();
       image.dataset.path = item.path;
       image.src = mediaUrl(item.path);
     }
@@ -294,6 +292,17 @@ function survivorPick(index) {
   const pair = survivor.pair;
   if (pair.length < 2) return;
   survivorFight([pair[1 - index]], [pair[index]]);
+}
+
+// A clip that cannot be played is reported broken by the player (and leaves
+// the library). It leaves the fight without counting as lost, and a new
+// pair comes up.
+function dropBrokenSurvivor(item) {
+  const before = survivor.arena.length;
+  survivor.arena = survivor.arena.filter((entry) => entry.path !== item?.path);
+  if (survivor.arena.length === before) return;
+  survivor.start = Math.max(0, survivor.start - 1);
+  if (state.currentMode === "survivor" && !survivor.busy) nextSurvivorPair();
 }
 
 function survivorSkip() {
@@ -461,7 +470,11 @@ registerMode("survivor", {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-  survivorSides().forEach((side, index) => side.addEventListener("click", () => survivorPick(index)));
+  survivorSides().forEach((side, index) => {
+    side.addEventListener("click", () => survivorPick(index));
+    // Both clips play muted (two at once would talk over each other), so no volumeKey.
+    attachPlayer(side.querySelector("video"), { mode: "survivor", onBroken: dropBrokenSurvivor });
+  });
   el("survivorBothGo").addEventListener("click", () => survivorFight([...survivor.pair], []));
   el("survivorBothStay").addEventListener("click", () => survivorFight([], [...survivor.pair]));
   el("survivorSkip").addEventListener("click", survivorSkip);

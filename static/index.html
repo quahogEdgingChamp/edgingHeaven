@@ -1361,10 +1361,10 @@
               <img id="dangerousImage" alt="" draggable="false" hidden />
               <video id="dangerousVideo" playsinline loop hidden></video>
               <div id="dangerousTransport" class="video-transport" hidden>
-                <button id="dangerousPlayToggle" class="transport-button" aria-label="Play or pause">Pause</button>
-                <span id="dangerousTime" class="transport-time">0:00</span>
-                <input id="dangerousSeek" class="transport-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
-                <span id="dangerousDuration" class="transport-time">0:00</span>
+                <button id="dangerousPlayToggle" class="transport-button" data-pt="play" aria-label="Play or pause">Pause</button>
+                <span id="dangerousTime" class="transport-time" data-pt="time">0:00</span>
+                <input id="dangerousSeek" class="transport-seek" data-pt="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
+                <span id="dangerousDuration" class="transport-time" data-pt="duration">0:00</span>
                 <button id="dangerousSpeed" class="transport-button" aria-label="Playback speed 1 times">1×</button>
                 <button id="dangerousMuteToggle" class="transport-button" aria-pressed="false">Sound off</button>
               </div>

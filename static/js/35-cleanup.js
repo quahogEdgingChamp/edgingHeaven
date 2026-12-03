@@ -469,10 +469,9 @@ function openCleanupViewer(item, { isMarked, onToggle }) {
   if (item.kind === "video") {
     image.removeAttribute("src");
     video.muted = !state.audioUnlocked;
-    loadVideoSource(video, item);
-    video.play().catch(() => {});
+    playerFor(video).load(item);
   } else {
-    releaseVideo(video);
+    playerFor(video).release();
     image.src = mediaUrl(item.path);
   }
   el("cleanupViewerName").textContent = item.name || item.path;
@@ -493,7 +492,7 @@ function closeCleanupViewer() {
   const box = el("cleanupViewer");
   if (box.hidden) return;
   box.hidden = true;
-  releaseVideo(el("cleanupViewerVideo"));
+  playerFor(el("cleanupViewerVideo")).release();
   el("cleanupViewerImage").removeAttribute("src");
   viewer.item = null;
   document.querySelectorAll(".mode-panel.active .tile-clip[src]").forEach((clip) => clip.play().catch(() => {}));
@@ -1657,6 +1656,15 @@ function bindCleanup() {
   el("dfoldersUndo").addEventListener("click", undoFolder);
   el("dfoldersMore").addEventListener("click", () => { pickFolderSamples(); renderFolders(); });
   el("dfoldersToGrid").addEventListener("click", folderToGrid);
+  // Sound follows the app-wide switch (set when it opens), so no volumeKey.
+  // A clip that cannot be played is reported broken by the player and hidden
+  // from the library; the viewer closes on it.
+  attachPlayer(el("cleanupViewerVideo"), {
+    onBroken: () => {
+      closeCleanupViewer();
+      toast("That clip could not be played, so it is hidden from the library. Settings can bring it back.");
+    },
+  });
   el("cleanupViewerClose").addEventListener("click", closeCleanupViewer);
   el("cleanupViewer").addEventListener("click", (event) => {
     if (event.target === el("cleanupViewer")) closeCleanupViewer();
