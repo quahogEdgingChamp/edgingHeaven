@@ -478,7 +478,7 @@ function onSwipePointerUp(event) {
   resetSwipeCard(mode);
   if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
     if (mode === "toktinder") {
-      toggleToktinderPlayback();
+      playerFor(controls.toktinderVideo).tapToggle(event.clientX, toggleToktinderPlayback);
     } else if (mode === "rediscover") {
       const video = document.getElementById("rediscoverVideo");
       if (!video.hidden) video.paused ? video.play().catch(() => {}) : video.pause();

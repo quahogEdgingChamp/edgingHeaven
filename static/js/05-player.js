@@ -516,6 +516,27 @@ class Player {
   // JUMP_SECONDS; repeated double taps add up, shown as "+20 s". The middle
   // third is left to the mode (Feed keeps a clip on a double tap there).
 
+  // Which third of the clip a point is over: -1 left, 0 middle, 1 right.
+  sideOf(clientX) {
+    const box = this.video.getBoundingClientRect();
+    const x = (clientX - box.left) / box.width;
+    return x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
+  }
+
+  // A mode's own "tap toggles playback" goes through here when gestures are
+  // on: in the middle third it acts at once; on a side third it waits out
+  // the double-tap window, so a double tap (a jump) does not also pause and
+  // resume the clip on its way past.
+  tapToggle(clientX, action = () => this.toggle()) {
+    clearTimeout(this.tapTimer);
+    if (performance.now() - (this.jumpedAt || 0) < 400) return;
+    if (!this.options.gestures || !this.sideOf(clientX)) {
+      action();
+      return;
+    }
+    this.tapTimer = setTimeout(() => { this.tapTimer = 0; action(); }, 290);
+  }
+
   bindGestures() {
     this.gesturesBound = true;
     const video = this.video;
@@ -525,16 +546,28 @@ class Player {
     badge.hidden = true;
     host.append(badge);
     let lastTap = 0, lastSide = 0, total = 0, hideTimer = 0, downX = 0, downY = 0;
-    video.addEventListener("pointerdown", event => { downX = event.clientX; downY = event.clientY; });
-    video.addEventListener("pointerup", event => {
-      if (event.pointerType === "mouse" || !video.getAttribute("src")) return;
+    // Listened for on the window, in the capture phase: the swipe cards
+    // capture the pointer, so the video itself never sees its pointerup.
+    // Only touches over this video, while it is on screen, count; the
+    // transport bar and other buttons over it are left alone.
+    const over = event => {
+      if (event.pointerType === "mouse" || !video.getAttribute("src") || video.hidden) return false;
+      if (event.target instanceof Element && event.target.closest(".player-transport, .video-transport, button, input, a")) return false;
+      const box = video.getBoundingClientRect();
+      return box.width > 0 && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    };
+    window.addEventListener("pointerdown", event => {
+      if (over(event)) { downX = event.clientX; downY = event.clientY; }
+    }, true);
+    window.addEventListener("pointerup", event => {
+      if (!over(event)) return;
       // A swipe (Swipe's cards, the feed) is not a tap.
       if (Math.hypot(event.clientX - downX, event.clientY - downY) > 12) { lastTap = 0; return; }
-      const box = video.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width;
-      const side = x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
+      const side = this.sideOf(event.clientX);
       const now = performance.now();
       if (side && side === lastSide && now - lastTap < 280) {
+        clearTimeout(this.tapTimer);
+        this.jumpedAt = now;
         total = (Math.sign(total) === side ? total : 0) + side * JUMP_SECONDS;
         this.seek(video.currentTime + side * JUMP_SECONDS);
         badge.textContent = `${total > 0 ? "+" : "−"}${Math.abs(total)} s`;
@@ -547,6 +580,6 @@ class Player {
       }
       lastTap = now;
       lastSide = side;
-    });
+    }, true);
   }
 }
