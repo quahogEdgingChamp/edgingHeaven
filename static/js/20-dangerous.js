@@ -148,13 +148,13 @@ function renderDangerous() {
   el("dangerousEmpty").hidden = !!item;
   if (!item) syncDangerousEmpty();
   el("dangerousCard").classList.toggle("is-video", !!isVideo);
-  if (!isVideo) el("dangerousTransport").hidden = true;
-  if (!isVideo) releaseVideo(video);
+  const player = playerFor(video);
+  if (!isVideo) player.release();
   if (isVideo || !item) image.removeAttribute("src");
   if (item) {
     if (isVideo) {
       video.muted = !state.audioUnlocked;
-      loadVideoSource(video, item);
+      player.load(item, { rate: swipeSpeed, autoplay: () => state.currentMode === "dangerous" });
     } else {
       image.alt = item.name;
       image.decoding = "async";
@@ -192,58 +192,43 @@ function syncDangerousEmpty() {
 }
 
 /* The video gets its own transport instead of native controls: the browser's
-   controls swallow touches, so a swipe over a video never reached the card. */
+   controls swallow touches, so a swipe over a video never reached the card.
+   The shared player wires its play button, time, seek bar and length (the
+   data-pt parts in index.html). Speed and sound stay Swipe's own: speed
+   carries over from clip to clip, and sound is the app-wide switch
+   (state.audioUnlocked), not a volume. */
 function bindDangerousTransport() {
-  const video = el("dangerousVideo"), seek = el("dangerousSeek");
-  ["pointerdown", "pointermove", "pointerup"].forEach(type => {
-    el("dangerousTransport").addEventListener(type, event => event.stopPropagation());
+  const video = el("dangerousVideo");
+  attachPlayer(video, {
+    mode: "dangerous",
+    transport: el("dangerousTransport"),
+    gestures: true,
+    onBroken: dropBrokenDangerous,
   });
-  el("dangerousPlayToggle").addEventListener("click", toggleDangerousPlayback);
-  let dragging = false;
-  const applySeek = () => {
-    dragging = false;
-    if (!video.src || !Number.isFinite(video.duration)) return;
-    try {
-      video.currentTime = clampNumber(Number(seek.value), 0, Math.max(0, video.duration - 0.05));
-    } catch (error) {
-      console.debug("seek failed", error);
-    }
-  };
-  seek.addEventListener("input", () => {
-    dragging = true;
-    el("dangerousTime").textContent = formatClock(Number(seek.value));
-    paintRange(seek);
+  // The player's play button counts as the tap that unlocks sound. Follow
+  // it here, where muting is decided, and relabel the sound buttons.
+  video.addEventListener("play", () => {
+    video.muted = !state.audioUnlocked;
+    syncAudioButton();
   });
-  seek.addEventListener("change", applySeek);
-  const sync = () => {
-    const hasClip = !video.hidden && !!video.getAttribute("src");
-    el("dangerousTransport").hidden = !hasClip;
-    if (!hasClip) return;
-    // Some files never report a length; play/pause and sound still work.
-    const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    seek.disabled = !duration;
-    seek.max = String(duration || 100);
-    el("dangerousDuration").textContent = duration ? formatClock(duration) : "–:––";
-    if (!dragging) {
-      seek.value = String(video.currentTime);
-      el("dangerousTime").textContent = formatClock(video.currentTime);
-      paintRange(seek);
-    }
-    el("dangerousPlayToggle").textContent = video.paused ? "Play" : "Pause";
-    el("dangerousPlayToggle").classList.toggle("active", video.paused);
-  };
-  ["loadstart", "loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied"].forEach(type => video.addEventListener(type, sync));
 }
 
 function toggleDangerousPlayback() {
   const video = el("dangerousVideo");
-  if (video.hidden || !video.src) return;
-  if (video.paused) {
-    video.muted = !state.audioUnlocked;
-    video.play().catch(() => {});
-  } else {
-    video.pause();
-  }
+  if (video.hidden) return;
+  video.muted = !state.audioUnlocked;
+  playerFor(video).toggle();
+}
+
+// A clip that cannot be played is reported broken by the player (and leaves
+// the library); it leaves the deck too, neither kept nor deleted, and the
+// next card comes up.
+function dropBrokenDangerous(item) {
+  const at = dangerous.items.findIndex(entry => entry.path === item?.path);
+  if (at < 0) return;
+  dangerous.items.splice(at, 1);
+  if (at < dangerous.index) dangerous.index--;
+  renderDangerous();
 }
 
 function syncDangerousActions() {
