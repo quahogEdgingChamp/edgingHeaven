@@ -57,7 +57,7 @@ function enterSession() {
   if (state.session.running) {
     runSessionTick();
     if (currentSessionPhase().kind !== "hold") {
-      playWhenReady(controls.sessionVideo, controls.sessionVideo.dataset.loadToken, null);
+      playerFor(controls.sessionVideo).play();
     }
   } else {
     refreshSessionMedia(true);
@@ -68,23 +68,7 @@ function enterSession() {
 
 function pauseSession() {
   stopSessionTimers();
-  controls.sessionVideo.pause();
-}
-
-// A clip picked mid-session starts playing (from a marked moment if it has
-// one) unless a hold has frozen the picture in the meantime.
-function playSessionClip() {
-  const video = controls.sessionVideo;
-  if (state.currentMode !== "session" || !video.getAttribute("src")) {
-    return;
-  }
-  if (state.session.running && currentSessionPhase().kind === "hold") {
-    return;
-  }
-  const duration = Number.isFinite(video.duration) ? video.duration : 0;
-  applySessionAudio();
-  playWhenReady(video, video.dataset.loadToken,
-    clipStart(video.dataset.path, duration, () => (duration > 8 ? duration * (0.15 + Math.random() * 0.5) : 0)));
+  playerFor(controls.sessionVideo).pause();
 }
 
 function sessionToyLevel() {
@@ -108,7 +92,7 @@ function stopSession() {
   state.session.running = false;
   state.session.index = 0;
   state.session.elapsedMs = 0;
-  controls.sessionVideo.pause();
+  playerFor(controls.sessionVideo).pause();
   syncSessionHud();
   syncSessionControls();
 }
@@ -210,7 +194,7 @@ function advanceSessionPhase() {
     // The picture stops with you.
     window.clearTimeout(state.session.mediaTimer);
     state.session.mediaTimer = null;
-    controls.sessionVideo.pause();
+    playerFor(controls.sessionVideo).pause();
   } else {
     refreshSessionMedia(true);
   }
@@ -286,7 +270,7 @@ function refreshSessionMedia(force) {
   setLabel(controls.sessionFolder, chosen.folder || "Library root");
 
   if (chosen.kind === "photo") {
-    releaseVideo(controls.sessionVideo);
+    playerFor(controls.sessionVideo).release();
     controls.sessionStage.dataset.activeKind = "photo";
     controls.sessionPhoto.dataset.path = chosen.path;
     controls.sessionPhoto.src = mediaUrl(chosen.path);
@@ -295,19 +279,21 @@ function refreshSessionMedia(force) {
     controls.sessionStage.dataset.activeKind = "video";
     controls.sessionPhoto.removeAttribute("src");
     controls.sessionPhoto.removeAttribute("data-path");
-    controls.sessionVideo.loop = true;
-    controls.sessionVideo.playsInline = true;
-    applySessionAudio();
-    loadVideoSource(controls.sessionVideo, chosen);
+    playerFor(controls.sessionVideo).load(chosen, {
+      loop: true,
+      // From a marked moment if the clip has one.
+      start: (duration) => clipStart(chosen.path, duration, () => (duration > 8 ? duration * (0.15 + Math.random() * 0.5) : 0)),
+      // A clip picked mid-session plays unless a hold has frozen the
+      // picture in the meantime.
+      autoplay: () => state.currentMode === "session" && !(state.session.running && currentSessionPhase().kind === "hold"),
+    });
   }
 
   scheduleSessionSwap();
 }
 
 function applySessionAudio() {
-  const volume = clampNumber(Number(state.settings.sessionVideoVolume ?? 0.3), 0, 1);
-  controls.sessionVideo.volume = volume;
-  controls.sessionVideo.muted = !state.audioUnlocked || volume === 0;
+  playerFor(controls.sessionVideo).applyAudio();
 }
 
 function syncSessionHud() {

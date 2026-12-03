@@ -257,51 +257,25 @@ function bindMediaErrorHandlers() {
     preloadNextDeckImage("swipe");
   });
 
-  controls.toktinderVideo.addEventListener("error", () => handleDeckMediaFailure("toktinder"));
-  controls.toktinderVideo.addEventListener("loadeddata", () => {
-    retryCounts.delete(controls.toktinderVideo.dataset.path);
-    noteMediaLoaded();
-  });
-
-  const escalationRecover = () => {
-    if (state.currentMode === "escalation") {
-      refreshEscalationMedia(true);
-    }
-  };
-
+  // Escalation's video has its player (04-escalation.js); the photo is here.
   controls.escalationPhoto.addEventListener("error", () => {
     if (brokenStreakExhausted("escalation")) {
       return;
     }
-    retryOrCondemn(controls.escalationPhoto, escalationRecover);
+    retryOrCondemn(controls.escalationPhoto, recoverEscalation);
   });
   controls.escalationPhoto.addEventListener("load", () => {
     retryCounts.delete(controls.escalationPhoto.dataset.path);
     noteMediaLoaded();
   });
-
-  controls.escalationVideo.addEventListener("error", () => {
-    if (!mediaErrorIsFatal(controls.escalationVideo) || brokenStreakExhausted("escalation")) {
-      return;
-    }
-    retryOrCondemn(controls.escalationVideo, escalationRecover);
-  });
-  controls.escalationVideo.addEventListener("loadeddata", () => {
-    retryCounts.delete(controls.escalationVideo.dataset.path);
-    noteMediaLoaded();
-  });
 }
 
+// The picture deck only: the video deck's player handles its own failures.
 function handleDeckMediaFailure(mode) {
-  const config = deckConfig(mode);
-  const media = controls[config.mediaControl];
-  if (config.mediaType === "video" && !mediaErrorIsFatal(media)) {
-    return;
-  }
   if (brokenStreakExhausted(mode)) {
     return;
   }
-  retryOrCondemn(media, () => renderDeck(mode));
+  retryOrCondemn(controls[deckConfig(mode).mediaControl], () => renderDeck(mode));
 }
 
 async function clearBrokenFiles() {
