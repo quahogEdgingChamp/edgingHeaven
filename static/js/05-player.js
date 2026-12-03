@@ -466,19 +466,13 @@ class Player {
       else button.textContent = text;
     };
     let dragging = false;
-    play?.addEventListener("click", () => {
-      if (video.paused) state.audioUnlocked = true;
-      this.toggle();
-    });
+    play?.addEventListener("click", () => this.toggle());
+    // Sound is one switch for the whole app (state.audioUnlocked, the Sound
+    // button in each mode), so the bar's sound button flips that switch
+    // rather than muting just this clip behind its back.
     sound?.addEventListener("click", () => {
-      state.audioUnlocked = true;
-      video.muted = !video.muted;
-      const key = this.options.volumeKey;
-      if (key && !video.muted && Number(state.settings[key] ?? 0.3) === 0) {
-        state.settings[key] = 0.3;
-        video.volume = 0.3;
-        queueSettingsSave();
-      }
+      toggleVideoAudio();
+      this.applyAudio();
       sync();
     });
     seek?.addEventListener("input", () => {
