@@ -63,7 +63,12 @@ function duelSides() {
 function bindDuel() {
   if (duel.bound) return;
   duel.bound = true;
-  duelSides().forEach((side, index) => side.addEventListener("click", () => pickDuelWinner(index)));
+  duelSides().forEach((side, index) => {
+    side.addEventListener("click", () => pickDuelWinner(index));
+    // Both sides stay muted. A file that will not play is reported broken
+    // and a new pair is dealt.
+    attachPlayer(side.querySelector("video"), { mode: "duel", onBroken: nextDuel });
+  });
   el("duelSkipButton").addEventListener("click", nextDuel);
   el("duelShuffleButton").addEventListener("click", () => { nextDuel(); closeDrawers(); });
   el("duelUndoButton").addEventListener("click", undoDuel);
@@ -137,7 +142,7 @@ function renderDuel() {
     side.hidden = empty;
     side.classList.remove("won", "lost");
     if (!item) {
-      releaseVideo(video);
+      playerFor(video).release();
       image.removeAttribute("src");
       return;
     }
@@ -147,13 +152,11 @@ function renderDuel() {
     if (isVideo) {
       image.removeAttribute("src");
       video.muted = true;
-      const token = loadVideoSource(video, item);
-      video.addEventListener("loadedmetadata", () => {
-        const duration = Number.isFinite(video.duration) ? video.duration : 0;
-        playWhenReady(video, token, duration > 6 ? duration * (0.2 + Math.random() * 0.5) : 0);
-      }, { once: true });
+      playerFor(video).load(item, {
+        start: (duration) => (duration > 6 ? duration * (0.2 + Math.random() * 0.5) : 0),
+      });
     } else {
-      releaseVideo(video);
+      playerFor(video).release();
       image.dataset.path = item.path;
       image.src = mediaUrl(item.path);
     }
