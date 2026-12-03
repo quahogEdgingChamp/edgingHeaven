@@ -1,7 +1,15 @@
 /* ------------------------------------------------------------------------ */
 
 function bindSessionEvents() {
-  controls.sessionVideo.addEventListener("loadedmetadata", playSessionClip);
+  // Loading, sound, resume and broken files; a broken clip or Skip on the
+  // overlay picks the next one.
+  attachPlayer(controls.sessionVideo, {
+    mode: "session",
+    volumeKey: "sessionVideoVolume",
+    onBroken: () => {
+      if (state.currentMode === "session") refreshSessionMedia(true);
+    },
+  });
   controls.sessionToggleButton.addEventListener("click", toggleSession);
   controls.sessionHudStart.addEventListener("click", startSession);
   controls.sessionEdgeButton.addEventListener("click", edgeSession);
