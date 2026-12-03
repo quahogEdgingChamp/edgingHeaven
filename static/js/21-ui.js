@@ -58,8 +58,12 @@ function setupMediaFeedback() {
     overlay.querySelectorAll("button")[0].addEventListener("click", () => {
       pending();
       if (media.tagName === "VIDEO") {
-        media.load();
-        media.play().catch(() => {});
+        // Retry picks the clip up where it stopped, not from the start.
+        record.resumes = 0;
+        if (!resumeVideo(media, record, { force: true })) {
+          media.load();
+          media.play().catch(() => {});
+        }
       } else { const src = media.src; media.removeAttribute("src"); media.src = src; }
     });
     overlay.querySelectorAll("button")[1].addEventListener("click", () => {
@@ -77,8 +81,16 @@ function setupMediaFeedback() {
     media.addEventListener("waiting", pending);
     media.addEventListener("error", () => {
       if (media.tagName === "VIDEO" && media.error?.code !== 1) reportPlayback(media, "error");
+      if (resumeVideo(media, record)) return;
       stalled("This file could not be played. Retry or skip.");
     });
+    if (media.tagName === "VIDEO") {
+      // Ten seconds of clean playback past the last resume: the link is fine
+      // again, so the next drop gets its full set of resumes.
+      media.addEventListener("timeupdate", () => {
+        if (record.resumes && media.currentTime > record.resumeAt + 10) record.resumes = 0;
+      });
+    }
     new MutationObserver(pending).observe(media, { attributes: true, attributeFilter: ["src"] });
     if (media.getAttribute("src")) pending();
     if (media.tagName === "VIDEO") watchFreeze(media, stalled);
@@ -89,6 +101,47 @@ function setupMediaFeedback() {
     if (node.matches("img,video")) watch(node);
     node.querySelectorAll("img,video").forEach(watch);
   }))).observe(el("mainContent"), { childList: true, subtree: true });
+}
+
+/* ---- dropped connections ----
+
+   MEDIA_ERR_NETWORK (code 2) means one byte-range request failed on the way
+   (phone link, Tailscale, a proxy reset). The file is fine, but Firefox does
+   not ask again, so the clip sat on its last frame under "could not be
+   played": 294 of the first 395 entries in playback.jsonl were this. Reload
+   the same file under a fresh URL and continue from the same second, up to
+   RESUME_LIMIT times in a row, before offering Retry/Skip. */
+
+const RESUME_LIMIT = 3;
+
+function resumeVideo(media, record, { force = false } = {}) {
+  if (media.tagName !== "VIDEO") return false;
+  if (!force && media.error?.code !== 2) return false;
+  const src = media.getAttribute("src");
+  if (!src) return false;
+  const base = src.replace(/&resume=\d+$/, "");
+  if (record.resumeBase !== base) { record.resumeBase = base; record.resumes = 0; }
+  if (record.resumes >= RESUME_LIMIT) return false;
+  record.resumes += 1;
+  const at = Number.isFinite(media.currentTime) ? media.currentTime : 0;
+  // An element that errored mid-clip may already read as paused; treat a
+  // clip that had started (or was meant to autoplay) as playing.
+  const play = force || !media.paused || media.autoplay || at > 0;
+  record.resumeAt = at;
+  reportPlayback(media, "resume", { attempt: record.resumes });
+  const next = `${base}&resume=${record.resumes}`;
+  media.addEventListener("loadedmetadata", () => {
+    if (media.getAttribute("src") !== next) return;
+    // Runs after the mode's own loadedmetadata handler, so this seek wins.
+    if (at > 0.1) {
+      const end = Number.isFinite(media.duration) ? Math.max(0, media.duration - 0.1) : at;
+      try { media.currentTime = Math.min(at, end); } catch (error) { /* plays from the start */ }
+    }
+    if (play) media.play().catch(() => {});
+  }, { once: true });
+  media.setAttribute("src", next);
+  media.load();
+  return true;
 }
 
 /* ---- frozen clips ----

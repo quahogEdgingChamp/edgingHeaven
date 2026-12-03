@@ -95,7 +95,7 @@ function pickRandom(items, avoidPath, mode = null) {
 function mediaUrl(path) {
   // A new representation key prevents mixing old cached MP4 ranges with
   // the virtual fast-start byte layout after an upgrade.
-  return `/media?path=${encodeURIComponent(path)}&v=3`;
+  return `/media?path=${encodeURIComponent(path)}&v=4`;
 }
 
 async function fetchJson(url) {
