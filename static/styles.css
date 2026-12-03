@@ -2562,3 +2562,35 @@ body.immersive .survivor-done { padding: calc(58px + env(safe-area-inset-top)) 1
   .survivor-actions .deck-button.skip { flex: 0 1 64px; }
   .survivor-done .sweep-actions .deck-button { flex: 1 1 100%; max-width: none; }
 }
+
+/* -------------------------------------------------------------- player -- */
+/* The standard transport bar (05-player.js). Modes that keep their own
+   markup only get the data-pt wiring; these rules style the generated bar. */
+.player-transport[hidden] { display: none; }
+.player-transport .pt-play,
+.player-transport .pt-sound {
+  display: inline-grid; place-items: center;
+  width: 48px; height: 48px; padding: 0;
+  border: 0; border-radius: var(--r-full);
+  background: transparent; color: var(--on-media);
+}
+.player-transport .pt-play svg,
+.player-transport .pt-sound svg { width: 24px; height: 24px; fill: currentColor; }
+.player-transport[data-paused="true"] .pt-icon-pause,
+.player-transport[data-paused="false"] .pt-icon-play,
+.player-transport[data-muted="true"] .pt-icon-waves,
+.player-transport[data-muted="false"] .pt-icon-muted { display: none; }
+.player-transport .pt-time,
+.player-transport .pt-duration { font-variant-numeric: tabular-nums; font-size: 0.8125rem; color: var(--on-media); }
+.player-transport .pt-seek { flex: 1; min-width: 0; }
+
+/* Double-tap jump badge: "+10 s" on the side that was tapped. */
+.player-jump {
+  position: absolute; top: 50%; z-index: 4; transform: translateY(-50%);
+  padding: 8px 14px; border-radius: var(--r-full);
+  background: rgba(0, 0, 0, 0.6); color: #fff;
+  font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.player-jump[data-side="left"] { left: 12%; }
+.player-jump[data-side="right"] { right: 12%; }
+.player-jump[hidden] { display: none; }

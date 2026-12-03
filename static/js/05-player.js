@@ -1,0 +1,542 @@
+/* ==========================================================================
+   One player for every video
+
+   Every <video> in the app gets a Player, either from its mode
+   (attachPlayer(video, options) when the mode is set up) or, for anything a
+   mode never claimed, from the media watcher in 21-ui.js. A mode then asks
+   the player to load(item); the player does the rest the same way in every
+   mode:
+
+   - start: seek to the start point, wait for a frame, then play
+     (loadVideoSource + playWhenReady, 05-media.js);
+   - sound: volume from state.settings[volumeKey], muted until the page has
+     had a tap (state.audioUnlocked);
+   - a dropped connection (MEDIA_ERR_NETWORK): reload the file and carry on
+     from the same second, up to RESUME_LIMIT times in a row;
+   - a file that cannot be decoded before its first frame: one retry, then
+     it is reported broken (hidden from the library, restorable in Settings)
+     and the mode's onBroken moves on. Decode errors after the clip has
+     played are not the file's fault often enough to hide it: Retry/Skip;
+   - a clip whose clock stops: nudge, nudge again, then Retry/Skip;
+   - the "Loading media…" overlay, with Retry (resumes where it stopped) and
+     Skip (the mode's onSkip, or the mode's usual "next");
+   - each of the above is logged to playback.jsonl (/api/playback);
+   - optional: a transport bar (play/pause, time, seek, sound) and
+     double-tap left/right to jump 10 s.
+
+   Contract (modes code against this; see tests/player_check.js):
+
+     const player = attachPlayer(video, {
+       mode,          // the mode that owns this element ("feed", "dangerous", …)
+       volumeKey,     // state.settings key for this mode's volume; omit to
+                      // leave volume and muting to the mode
+       onBroken,      // (item) => … the file was reported broken; move on
+       onSkip,        // () => …     Skip on the overlay; default: skipOnScreen()
+       onEnded,       // () => …
+       onTime,        // (video) => … every timeupdate
+       onReady,       // (video) => … metadata is in (duration known)
+       transport,     // element holding the transport bar: its data-pt parts
+                      // (play, time, seek, duration, sound) are wired up; an
+                      // empty element gets the standard bar. Or null.
+       gestures,      // true: double-tap left/right third jumps ∓/±10 s
+     });
+     player.load(item, { start, rate, loop, autoplay, preload });
+       // start: seconds, null (from 0 / where it is), or (duration) => seconds
+       // autoplay: true/false, or () => boolean asked when the metadata is in
+     player.play(); player.pause(); player.toggle(); player.seek(seconds);
+     player.setRate(rate); player.applyAudio(); player.release();
+     player.item; player.video; player.loaded (a frame has been shown)
+     playerFor(video) // the Player attached to it, or undefined
+
+   attachPlayer() on an element that already has a player merges the new
+   options in and returns the same player, so the watcher and the mode can
+   attach in either order.
+   ========================================================================== */
+
+const RESUME_LIMIT = 3;
+const FREEZE_MS = 3000;
+const SLOW_LOAD_MS = 8000;
+const JUMP_SECONDS = 10;
+const players = new WeakMap();
+
+function attachPlayer(video, options = {}) {
+  let player = players.get(video);
+  if (player) {
+    player.configure(options);
+    return player;
+  }
+  player = new Player(video, options);
+  players.set(video, player);
+  return player;
+}
+
+function playerFor(video) {
+  return video ? players.get(video) : undefined;
+}
+
+// Skip on the overlay when the mode did not say what Skip means: whatever
+// "next" is on screen.
+function skipOnScreen() {
+  if (!controls.galleryLightbox.hidden) stepLightbox(1);
+  else if (state.currentMode === "dangerous") actDangerous("skip");
+  else if (state.currentMode === "duel") nextDuel();
+  else if (state.currentMode === "rediscover") actRediscover("skip");
+  else if (isDeckMode(state.currentMode)) skipDeckItem(state.currentMode);
+  else if (state.currentMode === "feed") scrollFeedTo(state.feed.activeIndex + 1);
+  else if (MODE_HANDLERS[state.currentMode]?.next) MODE_HANDLERS[state.currentMode].next();
+  else refreshMode(state.currentMode);
+}
+
+function playbackPath(media) {
+  if (media.dataset.path) return media.dataset.path;
+  try {
+    return new URL(media.currentSrc || media.src, location.href).searchParams.get("path") || "";
+  } catch (error) {
+    return "";
+  }
+}
+
+// One line in playback.jsonl: what the element said when something went wrong.
+function reportPlayback(media, kind, extra = {}) {
+  const path = playbackPath(media);
+  if (!path) return;
+  const round = n => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+  const buffered = [];
+  for (let i = 0; i < media.buffered.length; i += 1) buffered.push([round(media.buffered.start(i)), round(media.buffered.end(i))]);
+  const quality = media.getVideoPlaybackQuality?.();
+  postJson("/api/playback", {
+    path, kind, mode: state.currentMode,
+    time: round(media.currentTime), duration: round(media.duration),
+    readyState: media.readyState, networkState: media.networkState, buffered,
+    width: media.videoWidth, height: media.videoHeight,
+    frames: quality?.totalVideoFrames ?? null, dropped: quality?.droppedVideoFrames ?? null,
+    rate: media.playbackRate, muted: media.muted,
+    error: media.error?.code ?? null, errorMessage: media.error?.message || null,
+    ua: navigator.userAgent,
+    ...extra,
+  }).catch(() => {});
+}
+
+const OVERLAY_HOSTS = ".dangerous-card, .swipe-card, .duel-side, .video-slot, .mosaic-tile, .feed-item, .lightbox-media, .stream-stage, .player-host";
+
+class Player {
+  constructor(video, options) {
+    this.video = video;
+    this.options = {};
+    this.item = null;
+    this.loaded = false;
+    this.resumes = 0;
+    this.resumeAt = 0;
+    this.resumeBase = null;
+    this.overlay = null;
+    this.slowTimer = 0;
+    this.transportEl = null;
+    this.configure(options);
+    this.bind();
+    this.watchFreeze();
+  }
+
+  configure(options) {
+    Object.assign(this.options, options);
+    if (options.transport && options.transport !== this.transportEl) this.buildTransport(options.transport);
+    if (options.gestures && !this.gesturesBound) this.bindGestures();
+    if (this.options.overlay !== false && !this.overlay) this.buildOverlay();
+  }
+
+  get mode() {
+    return this.options.mode || state.currentMode;
+  }
+
+  // ---- loading ----
+
+  load(item, { start = null, rate = 1, loop, autoplay = true, preload = "auto" } = {}) {
+    const video = this.video;
+    this.item = item;
+    this.loaded = false;
+    this.resumes = 0;
+    this.resumeBase = null;
+    this.start = start;
+    this.rate = rate;
+    this.autoplay = autoplay;
+    if (loop !== undefined) video.loop = loop;
+    video.playsInline = true;
+    this.applyAudio();
+    const token = loadVideoSource(video, item);
+    video.preload = preload;
+    video.addEventListener("loadedmetadata", () => {
+      if (!isCurrentLoad(video, token)) return;
+      video.playbackRate = this.rate;
+      this.options.onReady?.(video);
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const at = typeof this.start === "function" ? this.start(duration) : this.start;
+      const autoplay = typeof this.autoplay === "function" ? this.autoplay() : this.autoplay;
+      if (autoplay) playWhenReady(video, token, at);
+      else if (Number.isFinite(at) && at > 0) {
+        try { video.currentTime = at; } catch (error) { /* stays at 0 */ }
+      }
+    }, { once: true });
+    return token;
+  }
+
+  play() {
+    if (!this.video.getAttribute("src")) return;
+    this.applyAudio();
+    playWhenReady(this.video, this.video.dataset.loadToken, null);
+  }
+
+  pause() {
+    this.video.pause();
+  }
+
+  toggle() {
+    if (this.video.paused) this.play();
+    else this.pause();
+  }
+
+  seek(seconds) {
+    const video = this.video;
+    if (!video.getAttribute("src") || !Number.isFinite(video.duration)) return;
+    try {
+      video.currentTime = clampNumber(seconds, 0, Math.max(0, video.duration - 0.05));
+    } catch (error) {
+      /* not seekable yet */
+    }
+  }
+
+  setRate(rate) {
+    this.rate = rate;
+    if (this.video.getAttribute("src")) this.video.playbackRate = rate;
+  }
+
+  applyAudio() {
+    const key = this.options.volumeKey;
+    if (!key) return;
+    const volume = clampNumber(Number(state.settings[key] ?? 0.3), 0, 1);
+    this.video.volume = volume;
+    this.video.muted = !state.audioUnlocked || volume === 0;
+  }
+
+  release() {
+    this.item = null;
+    this.loaded = false;
+    this.hideOverlay();
+    releaseVideo(this.video);
+  }
+
+  // ---- events and the error policy ----
+
+  bind() {
+    const video = this.video;
+    video.addEventListener("loadeddata", () => {
+      this.loaded = true;
+      retryCounts.delete(video.dataset.path);
+      noteMediaLoaded();
+    });
+    video.addEventListener("ended", () => this.options.onEnded?.());
+    video.addEventListener("timeupdate", () => {
+      // Ten seconds of clean playback past the last resume: the link is fine
+      // again, so the next drop gets its full set of resumes.
+      if (this.resumes && video.currentTime > this.resumeAt + 10) this.resumes = 0;
+      this.options.onTime?.(video);
+    });
+    video.addEventListener("error", () => this.onError());
+  }
+
+  onError() {
+    const video = this.video;
+    const code = video.error?.code;
+    if (!code || code === 1) return; // 1: aborted, we switched clips
+    reportPlayback(video, "error");
+    if (this.resume()) return;
+    if ((code === 3 || code === 4) && !this.loaded) {
+      // Never showed a frame: retry once, then the file is broken.
+      if (brokenStreakExhausted(this.mode)) {
+        this.stalled("Several files in a row could not be played. Retry or skip.");
+        return;
+      }
+      const src = video.getAttribute("src");
+      const condemned = retryOrCondemn(video, () => {
+        const item = this.item;
+        this.release();
+        if (this.options.onBroken) this.options.onBroken(item);
+        else skipOnScreen();
+      });
+      // Neither retried (the src would have changed) nor condemned: say so.
+      if (!condemned && video.getAttribute("src") === src) this.stalled("This file could not be played. Retry or skip.");
+      return;
+    }
+    this.stalled("This file could not be played. Retry or skip.");
+  }
+
+  // MEDIA_ERR_NETWORK (code 2) means one byte-range request failed on the
+  // way (phone link, Tailscale, a proxy reset). The file is fine, but Firefox
+  // does not ask again, so reload the same file under a fresh URL and carry
+  // on from the same second. 294 of the first 395 playback.jsonl entries
+  // were this.
+  resume({ force = false } = {}) {
+    const video = this.video;
+    if (!force && video.error?.code !== 2) return false;
+    const src = video.getAttribute("src");
+    if (!src) return false;
+    const base = src.replace(/&(resume|retry)=\d+$/, "");
+    if (this.resumeBase !== base) { this.resumeBase = base; this.resumes = 0; }
+    if (this.resumes >= RESUME_LIMIT) return false;
+    this.resumes += 1;
+    const at = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    // An element that errored mid-clip may already read as paused; treat a
+    // clip that had started (or was meant to autoplay) as playing.
+    const play = force || !video.paused || video.autoplay || this.autoplay === true || at > 0;
+    this.resumeAt = at;
+    reportPlayback(video, "resume", { attempt: this.resumes });
+    const next = `${base}&resume=${this.resumes}`;
+    video.addEventListener("loadedmetadata", () => {
+      if (video.getAttribute("src") !== next) return;
+      // Runs after load()'s own loadedmetadata handler, so this seek wins.
+      if (at > 0.1) {
+        const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.1) : at;
+        try { video.currentTime = Math.min(at, end); } catch (error) { /* plays from the start */ }
+      }
+      if (play) video.play().catch(() => {});
+    }, { once: true });
+    video.setAttribute("src", next);
+    video.load();
+    return true;
+  }
+
+  // ---- frozen clips ----
+  //
+  // A clip can sit "playing" with its clock stopped and never fire `waiting`,
+  // so the loading overlay never shows. Firefox on Android does this on some
+  // files. Every second while a clip plays, check that its time moved. After
+  // FREEZE_MS without movement: nudge it with a tiny seek (a seek restarts the
+  // decoder from the last keyframe), then a jump of a second, then give up and
+  // offer Retry/Skip.
+
+  watchFreeze() {
+    const media = this.video;
+    // nudgedFrom: where the last nudge put the clip, until it has played a
+    // second past that (reported as "recovered") or the clip changes.
+    let timer = null, lastTime = -1, stillMs = 0, nudges = 0, nudgedFrom = null;
+    const stop = () => { clearInterval(timer); timer = null; stillMs = 0; };
+    const tick = () => {
+      if (media.paused || media.ended || media.seeking || document.hidden || !media.getAttribute("src")) {
+        stillMs = 0;
+        lastTime = media.currentTime;
+        return;
+      }
+      if (media.currentTime !== lastTime) {
+        lastTime = media.currentTime;
+        stillMs = 0;
+        if (nudgedFrom !== null && media.currentTime - nudgedFrom >= 1) {
+          reportPlayback(media, "recovered", { attempt: nudges });
+          nudgedFrom = null;
+        }
+        return;
+      }
+      stillMs += 1000;
+      if (stillMs < FREEZE_MS) return;
+      stillMs = 0;
+      nudges += 1;
+      reportPlayback(media, "frozen", { attempt: nudges });
+      if (nudges === 1) {
+        media.currentTime += 0.01;
+        nudgedFrom = media.currentTime;
+      } else if (nudges === 2 && media.currentTime + 1 < media.duration) {
+        media.currentTime += 1;
+        nudgedFrom = media.currentTime;
+      } else {
+        nudgedFrom = null;
+        stop();
+        this.stalled("This clip keeps freezing. Retry or skip.");
+      }
+    };
+    media.addEventListener("playing", () => {
+      if (!timer) { lastTime = media.currentTime; timer = setInterval(tick, 1000); }
+    });
+    ["pause", "ended", "emptied"].forEach(event => media.addEventListener(event, stop));
+    // A new file (or Retry) starts with a clean slate.
+    media.addEventListener("loadstart", () => { nudges = 0; nudgedFrom = null; });
+  }
+
+  // ---- the overlay ----
+
+  buildOverlay() {
+    const media = this.video;
+    const host = media.closest(OVERLAY_HOSTS);
+    if (!host || media.closest(".gallery-grid, .ranked-grid")) return;
+    const overlay = document.createElement("div");
+    overlay.className = "media-feedback";
+    overlay.hidden = true;
+    overlay.innerHTML = '<span class="loading-ring" aria-hidden="true"></span><span role="status">Loading media…</span><div hidden><button type="button" class="ghost-button">Retry</button><button type="button" class="ghost-button">Skip</button></div>';
+    host.append(overlay);
+    this.overlay = overlay;
+    const [retry, skip] = overlay.querySelectorAll("button");
+    retry.addEventListener("click", () => {
+      this.pending();
+      // Retry picks the clip up where it stopped, not from the start.
+      this.resumes = 0;
+      if (!this.resume({ force: true })) {
+        media.load();
+        media.play().catch(() => {});
+      }
+    });
+    skip.addEventListener("click", () => {
+      this.hideOverlay();
+      if (this.options.onSkip) this.options.onSkip();
+      else skipOnScreen();
+    });
+    ["loadeddata", "playing", "canplay"].forEach(event => media.addEventListener(event, () => this.hideOverlay()));
+    media.addEventListener("waiting", () => this.pending());
+    new MutationObserver(() => this.pending()).observe(media, { attributes: true, attributeFilter: ["src"] });
+    if (media.getAttribute("src")) this.pending();
+  }
+
+  hideOverlay() {
+    clearTimeout(this.slowTimer);
+    if (this.overlay) this.overlay.hidden = true;
+  }
+
+  pending() {
+    const media = this.video, overlay = this.overlay;
+    this.hideOverlay();
+    if (!overlay || !media.getAttribute("src") || media.hidden) return;
+    overlay.hidden = false;
+    overlay.querySelector('[role="status"]').textContent = "Loading media…";
+    overlay.querySelector("div").hidden = true;
+    this.slowTimer = setTimeout(() => {
+      reportPlayback(media, "slow-load");
+      this.stalled("Taking longer than usual. Retry or skip this file.");
+    }, SLOW_LOAD_MS);
+  }
+
+  stalled(message) {
+    const media = this.video, overlay = this.overlay;
+    if (!overlay || !media.getAttribute("src") || media.hidden) return;
+    clearTimeout(this.slowTimer);
+    overlay.hidden = false;
+    overlay.querySelector('[role="status"]').textContent = message;
+    overlay.querySelector("div").hidden = false;
+  }
+
+  // ---- transport ----
+  //
+  // Play/pause, elapsed time, a seek bar, length and a sound button. The
+  // seek bar moves the clip only when it is let go (`change`), so a stray
+  // touch while swiping does not jump the clip.
+
+  // The parts are found by data-pt="play|time|seek|duration|sound" inside
+  // the container, so a mode can keep its own markup (and its own extra
+  // buttons: speed, seek marks) and still get the same behaviour. An empty
+  // container gets the standard bar. Any part may be left out.
+  buildTransport(container) {
+    const video = this.video;
+    this.transportEl = container;
+    container.classList.add("player-transport");
+    if (!container.querySelector("[data-pt]")) {
+      container.innerHTML = `
+      <button type="button" class="pt-play" data-pt="play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pt-icon-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/><path class="pt-icon-play" d="M8 5v14l11-7z"/></svg></button>
+      <span class="pt-time" data-pt="time" aria-hidden="true">0:00</span>
+      <input class="pt-seek transport-seek" data-pt="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Position in clip">
+      <span class="pt-duration" data-pt="duration" aria-hidden="true">–:––</span>
+      <button type="button" class="pt-sound" data-pt="sound" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="pt-icon-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="pt-icon-muted" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+    }
+    ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove"].forEach(type => {
+      container.addEventListener(type, event => event.stopPropagation(), { passive: true });
+    });
+    const part = name => container.querySelector(`[data-pt="${name}"]`);
+    const play = part("play"), seek = part("seek"), time = part("time"), length = part("duration"), sound = part("sound");
+    // An icon button says what it would do in aria-label; a text button
+    // ("Pause" / "Play") says it in its text.
+    const say = (button, text) => {
+      if (!button) return;
+      if (button.querySelector("svg")) button.setAttribute("aria-label", text);
+      else button.textContent = text;
+    };
+    let dragging = false;
+    play?.addEventListener("click", () => {
+      if (video.paused) state.audioUnlocked = true;
+      this.toggle();
+    });
+    sound?.addEventListener("click", () => {
+      state.audioUnlocked = true;
+      video.muted = !video.muted;
+      const key = this.options.volumeKey;
+      if (key && !video.muted && Number(state.settings[key] ?? 0.3) === 0) {
+        state.settings[key] = 0.3;
+        video.volume = 0.3;
+        queueSettingsSave();
+      }
+      sync();
+    });
+    seek?.addEventListener("input", () => {
+      dragging = true;
+      if (time) time.textContent = formatClock(Number(seek.value));
+      paintRange(seek);
+    });
+    seek?.addEventListener("change", () => {
+      dragging = false;
+      this.seek(Number(seek.value));
+    });
+    const sync = () => {
+      const hasClip = !video.hidden && !!video.getAttribute("src");
+      container.hidden = !hasClip;
+      if (!hasClip) return;
+      // Some files never report a length; play/pause and sound still work.
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      if (seek) {
+        seek.disabled = !duration;
+        seek.max = String(duration || 100);
+      }
+      if (length) length.textContent = duration ? formatClock(duration) : "–:––";
+      if (!dragging) {
+        if (seek) { seek.value = String(video.currentTime); paintRange(seek); }
+        if (time) time.textContent = formatClock(video.currentTime);
+      }
+      container.dataset.paused = String(video.paused);
+      say(play, video.paused ? "Play" : "Pause");
+      container.dataset.muted = String(video.muted);
+      say(sound, video.muted ? "Sound on" : "Sound off");
+      sound?.setAttribute("aria-pressed", String(!video.muted));
+    };
+    ["loadstart", "loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied", "volumechange"]
+      .forEach(type => video.addEventListener(type, sync));
+    sync();
+  }
+
+  // ---- double-tap to jump ----
+  //
+  // Two taps within 280 ms on the left or right third jump back or ahead
+  // JUMP_SECONDS; repeated double taps add up, shown as "+20 s". The middle
+  // third is left to the mode (Feed keeps a clip on a double tap there).
+
+  bindGestures() {
+    this.gesturesBound = true;
+    const video = this.video;
+    const host = video.closest(OVERLAY_HOSTS) || video.parentElement;
+    const badge = document.createElement("div");
+    badge.className = "player-jump";
+    badge.hidden = true;
+    host.append(badge);
+    let lastTap = 0, lastSide = 0, total = 0, hideTimer = 0;
+    video.addEventListener("pointerup", event => {
+      if (event.pointerType === "mouse" || !video.getAttribute("src")) return;
+      const box = video.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const side = x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
+      const now = performance.now();
+      if (side && side === lastSide && now - lastTap < 280) {
+        total = (Math.sign(total) === side ? total : 0) + side * JUMP_SECONDS;
+        this.seek(video.currentTime + side * JUMP_SECONDS);
+        badge.textContent = `${total > 0 ? "+" : "−"}${Math.abs(total)} s`;
+        badge.dataset.side = side > 0 ? "right" : "left";
+        badge.hidden = false;
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { badge.hidden = true; total = 0; }, 700);
+        lastTap = 0;
+        return;
+      }
+      lastTap = now;
+      lastSide = side;
+    });
+  }
+}

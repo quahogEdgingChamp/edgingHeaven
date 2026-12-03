@@ -261,25 +261,23 @@ class PlayStage {
     this.onEnded = null;
     this.onTime = null;
 
-    const broken = (element) => {
+    // Photos: one retry, then reported broken. Videos: the shared player
+    // (05-player.js) does that and everything else.
+    this.photo.addEventListener("error", () => {
       if (state.currentMode !== this.mode || brokenStreakExhausted(this.mode)) return;
-      retryOrCondemn(element, () => this.onBroken?.());
-    };
-    this.photo.addEventListener("error", () => broken(this.photo));
+      retryOrCondemn(this.photo, () => this.onBroken?.());
+    });
     this.photo.addEventListener("load", () => {
       retryCounts.delete(this.photo.dataset.path);
       noteMediaLoaded();
     });
-    this.video.addEventListener("error", () => {
-      if (mediaErrorIsFatal(this.video)) broken(this.video);
+    this.player = attachPlayer(this.video, {
+      mode,
+      volumeKey,
+      onBroken: () => { if (state.currentMode === this.mode) this.onBroken?.(); },
+      onEnded: () => this.onEnded?.(),
+      onTime: video => this.onTime?.(video),
     });
-    this.video.addEventListener("loadeddata", () => {
-      retryCounts.delete(this.video.dataset.path);
-      noteMediaLoaded();
-    });
-    this.video.addEventListener("loadedmetadata", () => this.startClip());
-    this.video.addEventListener("ended", () => this.onEnded?.());
-    this.video.addEventListener("timeupdate", () => this.onTime?.(this.video));
   }
 
   pick(items) {
@@ -302,7 +300,7 @@ class PlayStage {
     setLabel(el(`${this.mode}Name`), item.name);
     setLabel(el(`${this.mode}Folder`), item.folder || "Library root");
     if (item.kind === "photo") {
-      releaseVideo(this.video);
+      this.player.release();
       this.root.dataset.activeKind = "photo";
       this.photo.dataset.path = item.path;
       this.photo.alt = item.name;
@@ -311,34 +309,19 @@ class PlayStage {
       this.photo.removeAttribute("src");
       this.photo.removeAttribute("data-path");
       this.root.dataset.activeKind = "video";
-      this.video.loop = this.loop;
-      this.video.playsInline = true;
-      this.applyAudio();
-      loadVideoSource(this.video, item);
+      this.player.load(item, {
+        loop: this.loop,
+        rate,
+        // A frozen stage still shows the start frame, it just does not play.
+        autoplay: () => !this.frozen && state.currentMode === this.mode,
+        start: duration => this.seekTo ?? clipStart(item.path, duration, () => (duration > 8 ? duration * (0.15 + Math.random() * 0.55) : 0)),
+      });
     }
-  }
-
-  startClip() {
-    const video = this.video;
-    if (state.currentMode !== this.mode || !video.getAttribute("src")) return;
-    const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    const start = this.seekTo ?? clipStart(video.dataset.path, duration, () => (duration > 8 ? duration * (0.15 + Math.random() * 0.55) : 0));
-    video.playbackRate = this.rate;
-    this.applyAudio();
-    if (this.frozen) {
-      try {
-        video.currentTime = start || 0;
-      } catch (error) {
-        /* a frozen frame is fine wherever it lands */
-      }
-      return;
-    }
-    playWhenReady(video, video.dataset.loadToken, start);
   }
 
   setRate(rate) {
     this.rate = rate;
-    if (this.video.getAttribute("src")) this.video.playbackRate = rate;
+    this.player.setRate(rate);
   }
 
   freeze(on) {
@@ -356,19 +339,16 @@ class PlayStage {
   }
 
   resume() {
-    if (this.frozen || state.currentMode !== this.mode || !this.video.getAttribute("src")) return;
-    this.applyAudio();
-    playWhenReady(this.video, this.video.dataset.loadToken, null);
+    if (this.frozen || state.currentMode !== this.mode) return;
+    this.player.play();
   }
 
   applyAudio() {
-    const volume = clampNumber(Number(state.settings[this.volumeKey] ?? 0.3), 0, 1);
-    this.video.volume = volume;
-    this.video.muted = !state.audioUnlocked || volume === 0;
+    this.player.applyAudio();
   }
 
   clear() {
-    releaseVideo(this.video);
+    this.player.release();
     this.photo.removeAttribute("src");
     this.photo.removeAttribute("data-path");
     delete this.root.dataset.path;
