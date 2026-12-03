@@ -147,6 +147,28 @@ with tempfile.TemporaryDirectory() as tmp:
         check("at the same speed", state["rate"] == 1.5, state)
         check("and playing", not state["paused"], state)
 
+        # ---- Swipe (Dangerous): the card captures the pointer too ----
+        pg.evaluate("state.settings.dangerousKind = 'video'; setMode('dangerous'); startDangerous(true)")
+        pg.wait_for_function("!el('dangerousVideo').hidden && el('dangerousVideo').readyState >= 2 && !el('dangerousVideo').paused", timeout=15000)
+        dbox = pg.evaluate("(() => { const r = el('dangerousVideo').getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height}; })()")
+        dy = dbox["y"] + dbox["h"] * 0.35
+        dright = dbox["x"] + dbox["w"] * 0.85
+        dpath = pg.evaluate("el('dangerousVideo').dataset.path")
+        pg.evaluate("el('dangerousVideo').currentTime = 0.5")
+        pg.wait_for_timeout(200)
+        tap(dright, dy)
+        pg.wait_for_timeout(80)
+        tap(dright, dy)
+        djumped = pg.evaluate("el('dangerousVideo').currentTime")
+        pg.wait_for_timeout(500)
+        dstate = pg.evaluate("({paused: el('dangerousVideo').paused, path: el('dangerousVideo').dataset.path})")
+        check("Swipe: double tap on the right jumps ahead", djumped > 3, djumped)
+        check("Swipe: without pausing", not dstate["paused"], dstate)
+        check("Swipe: and without swiping the card away", dstate["path"] == dpath, (dpath, dstate))
+        tap(dbox["x"] + dbox["w"] * 0.5, dy)
+        pg.wait_for_timeout(150)
+        check("Swipe: a tap in the middle pauses", pg.evaluate("el('dangerousVideo').paused"))
+
         check("no page errors", not errors, errors)
         browser.close()
     srv.shutdown()

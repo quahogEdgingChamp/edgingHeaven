@@ -253,6 +253,9 @@ function renderHealth() {
   el("healthRows").replaceChildren(...shown.map((row) => healthRow(row, supported)));
   const nothing = supported && !!data && !rows.length;
   el("healthEmpty").hidden = !nothing;
+  // While the first check runs there is nothing to report yet, not "no problems".
+  const neverChecked = !data?.scannedAt;
+  el("healthEmptyTitle").textContent = scanning && neverChecked ? "Checking your library…" : "No problems found";
   el("healthEmptyScan").disabled = scanning || !state.libraryReady;
   el("healthEmptyNote").textContent = scanning ? `Checking now: ${(data.checked || 0).toLocaleString()} of ${(data.total || 0).toLocaleString()}.`
     : data?.scannedAt ? `Last checked ${healthWhen(data.scannedAt)}, ${plural(data.total || 0, "file", "files")}.`
