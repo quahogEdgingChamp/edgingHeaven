@@ -75,6 +75,16 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
   rose), `Fern` (light). Media stages stay dark in all of them
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
   unreadable files skipped automatically, loading states with Retry/Skip
+- One video player for every mode (`static/js/05-player.js`): a dropped
+  connection carries on from the same second (up to three times in a row,
+  then Retry/Skip; Retry also resumes), a file that never shows a frame gets
+  one retry before it is skipped as unreadable, a frozen clip is nudged twice,
+  and every problem is logged to `playback.jsonl`. Where a clip has a
+  control bar (Video deck, Swipe), double-tap the left or right third to jump
+  10 s back or ahead; the seek bar moves the clip when you let go
+- On phones, the pages you browse (Overview, Gallery, Collection, Bookmarks,
+  Downloads, Storage) have a bottom bar: Overview, Sort, Dangerous, Watch,
+  Library. The last four open the mode picker at that group
 - Installable (`Add to Home Screen`) with a web manifest
 - Only the active mode holds media; leaving a mode releases every clip
 - JSON-backed persistence for ratings, duel rankings, settings, saved folder
@@ -506,7 +516,7 @@ The service must restart to load Python changes (`sudo systemctl restart edging-
 python3 -m unittest discover -s tests -v
 for f in static/js/*.js; do node --check "$f"; done
 node tests/smart_order_check.js      # smart order's maths, no browser
-node tests/freeze_watchdog_check.js # frozen-clip watchdog, no browser
+node tests/player_check.js           # the shared player: resume, retry, freeze watchdog; no browser
 scrprsimp/.venv/bin/python -m pytest -q scrprsimp/tests   # simp itself
 ```
 
