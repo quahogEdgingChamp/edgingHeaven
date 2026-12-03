@@ -37,10 +37,8 @@ function bindRediscover() {
   card.addEventListener("pointerup", onSwipePointerUp);
   card.addEventListener("pointercancel", resetSwipeCard);
   card.dataset.swipeMode = "rediscover";
-  el("rediscoverVideo").addEventListener("loadedmetadata", () => {
-    const video = el("rediscoverVideo");
-    if (state.currentMode === "rediscover") playWhenReady(video, video.dataset.loadToken, null);
-  });
+  // A file that will not play is reported broken and skipped, like Skip.
+  attachPlayer(el("rediscoverVideo"), { mode: "rediscover", onBroken: () => actRediscover("skip") });
 }
 
 async function startRediscover(rebuild = false) {
@@ -92,12 +90,12 @@ function renderRediscover() {
   resetSwipeCard("rediscover");
   const why = item ? smartWhy("rediscover", item.path) : "";
   if (item) watchBegin("rediscover", item.path, video);
-  if (!isVideo) releaseVideo(video);
+  if (!isVideo) playerFor(video).release();
   if (!item || isVideo) image.removeAttribute("src");
   if (item) {
     if (isVideo) {
       video.muted = !state.audioUnlocked;
-      loadVideoSource(video, item);
+      playerFor(video).load(item, { autoplay: () => state.currentMode === "rediscover" });
     } else {
       image.dataset.path = item.path;
       image.alt = item.name;
