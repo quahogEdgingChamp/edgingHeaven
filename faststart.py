@@ -4,6 +4,11 @@ Some downloads put `moov` after hundreds of MB of video. Browsers must get
 that index before decoding. A virtual byte layout moves it to the front and
 patches chunk offsets; HTTP range requests see a normal fast-start MP4.
 Unknown/fragmented layouts fall back to the original file.
+
+The same in-memory copy of `moov` hides stray `pssh` boxes. Some downloads
+keep a DRM header although every track is plain avc1/mp4a; Firefox sees it
+and refuses the whole file ("Encrypted content not supported outside of
+MSE"). Renaming the box to `free` keeps every size and offset as it was.
 """
 import struct
 from functools import lru_cache
@@ -55,7 +60,29 @@ def patch_offsets(data, shift, insertion, moov_start):
         raise ValueError("No ordinary chunk tables")
 
 
-@lru_cache(maxsize=8)
+def hide_pssh(data):
+    """Rename `pssh` boxes in a moov to `free`, in place, when no track is
+    actually encrypted. Returns how many were renamed."""
+    # Encrypted tracks carry `sinf` in their sample entry (encv/enca). A byte
+    # search can only err towards leaving the file alone.
+    if any(tag in data for tag in (b"sinf", b"encv", b"enca")):
+        return 0
+    containers = {b"moov", b"trak"}
+    renamed = 0
+
+    def walk(start, end):
+        nonlocal renamed
+        for pos, size, kind, header in atoms(data, start, end):
+            if kind == b"pssh":
+                data[pos + 4:pos + 8] = b"free"
+                renamed += 1
+            elif kind in containers:
+                walk(pos + header, pos + size)
+    walk(0, len(data))
+    return renamed
+
+
+@lru_cache(maxsize=32)
 def layout(path, size, mtime_ns):
     """Segments are (virtual start, length, original offset or bytes)."""
     if path.suffix.lower() not in {".mp4", ".m4v", ".mov"}:
@@ -85,10 +112,20 @@ def layout(path, size, mtime_ns):
                 return None
             moov, length, _ = movies[0]
             insertion = media[0][0]
-            if moov < insertion or length > 16 * 1024 * 1024:
+            if length > 16 * 1024 * 1024:
                 return None
             handle.seek(moov)
             index = bytearray(handle.read(length))
+            if moov < insertion:
+                # Already fast-start: only a stray DRM header needs hiding.
+                if not hide_pssh(index):
+                    return None
+                return (
+                    (0, moov, 0),
+                    (moov, length, bytes(index)),
+                    (moov + length, size - moov - length, moov + length),
+                )
+            hide_pssh(index)
             patch_offsets(index, length, insertion, moov)
             return (
                 (0, insertion, 0),

@@ -326,10 +326,12 @@ MANIFEST = {
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-# The most an open-ended range request is answered with in one go. Roughly
-# half a minute of typical video, so playback never starves, while no single
-# request can monopolise the link.
-OPEN_RANGE_CHUNK = 1024 * 1024
+# The most an open-ended range request is answered with in one go, so no
+# single request can monopolise the link. Firefox asks again from where a
+# short answer ended, and each of those follow-ups is one more request that
+# can fail mid-clip (MEDIA_ERR_NETWORK). 1 MiB was only a few seconds of
+# 1080p, so a long clip needed hundreds of them; 8 MiB is 8x fewer.
+OPEN_RANGE_CHUNK = 8 * 1024 * 1024
 RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)$")
 
 
@@ -2526,6 +2528,24 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         content_type, _ = mimetypes.guess_type(path.name)
         content_type = content_type or "application/octet-stream"
+        if send_body:
+            # Open before any header goes out. A file deleted between stat()
+            # and open() (Cleanup removing a folder while it plays) used to
+            # raise after a 206 was already sent: the connection died and the
+            # page saw a network error instead of a clean 404.
+            try:
+                handle = path.open("rb")
+            except OSError:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            with handle:
+                self._send_file(path, stat, content_type, handle, cache_control)
+            return
+        self._send_file(path, stat, content_type, None, cache_control)
+
+    def _send_file(self, path: Path, stat, content_type: str, handle, cache_control: str):
+        """Headers, then the body from `handle` (None for HEAD)."""
+        send_body = handle is not None
         range_header = self.headers.get("Range")
         segments = faststart_layout(path, stat.st_size, stat.st_mtime_ns)
 
@@ -2584,10 +2604,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not send_body:
                 return
 
-            with path.open("rb") as handle:
-                for chunk in read_chunks(handle, segments, start, content_length):
-                    if not self._write_chunk(chunk):
-                        return
+            self._write_body(handle, segments, start, content_length)
             return
 
         self.send_response(HTTPStatus.OK)
@@ -2601,10 +2618,18 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not send_body:
             return
 
-        with path.open("rb") as handle:
-            for chunk in read_chunks(handle, segments, 0, stat.st_size):
-                if not self._write_chunk(chunk):
-                    return
+        self._write_body(handle, segments, 0, stat.st_size)
+
+    def _write_body(self, handle, segments, start: int, length: int):
+        sent = 0
+        for chunk in read_chunks(handle, segments, start, length):
+            if not self._write_chunk(chunk):
+                return
+            sent += len(chunk)
+        if sent < length:
+            # The file shrank under us. The body is short of Content-Length,
+            # so this connection cannot carry another response.
+            self.close_connection = True
 
     def _write_chunk(self, chunk: bytes) -> bool:
         try:

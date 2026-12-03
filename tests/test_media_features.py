@@ -58,6 +58,46 @@ class FastStartTests(unittest.TestCase):
                 self.assertIsNone(layout(path, len(content), path.stat().st_mtime_ns))
 
 
+class StrayDrmHeaderTests(unittest.TestCase):
+    """A `pssh` box on a file whose tracks are plain is served as `free`."""
+
+    def check(self, order, encrypted=False):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "movie.mp4"
+            ftyp, media, moov, tail = movie_fixture()
+            pssh = atom(b"pssh", b"\0" * 28)
+            body = moov[8:] + pssh + (atom(b"sinf", b"") if encrypted else b"")
+            moov = atom(b"moov", body)
+            parts = {"front": ftyp + moov + media + tail, "end": ftyp + media + moov + tail}
+            original = parts[order]
+            path.write_bytes(original)
+            view = layout(path, len(original), path.stat().st_mtime_ns)
+            if view is None:
+                return None
+            whole = b"".join(read_chunks(io.BytesIO(original), view, 0, len(original)))
+            self.assertEqual(len(whole), len(original))
+            self.assertEqual(path.read_bytes(), original)
+            return whole
+
+    def test_pssh_is_hidden_when_moov_is_first(self):
+        ftyp, media, moov, tail = movie_fixture()
+        whole = self.check("front")
+        self.assertNotIn(b"pssh", whole)
+        self.assertIn(b"free" + b"\0" * 28, whole)
+        # Nothing moved: the media and the chunk offset are byte-identical.
+        self.assertTrue(whole.endswith(media + tail))
+        self.assertIn(moov[8:], whole)
+
+    def test_pssh_is_hidden_when_moov_is_moved(self):
+        whole = self.check("end")
+        self.assertNotIn(b"pssh", whole)
+        self.assertEqual(whole[len(movie_fixture()[0]) + 4:][:4], b"moov")
+
+    def test_encrypted_tracks_are_left_alone(self):
+        self.assertIsNone(self.check("front", encrypted=True))
+        self.assertIn(b"pssh", self.check("end", encrypted=True))
+
+
 class TrashTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

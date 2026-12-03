@@ -53,6 +53,39 @@ class MediaHTTPTests(unittest.TestCase):
             self.assertEqual(int(headers["Content-Length"]), OPEN_RANGE_CHUNK)
 
 
+    def test_a_file_gone_before_open_is_a_clean_404(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "clip.mp4"
+            path.write_bytes(b"0123456789")
+            handler = object.__new__(RequestHandler)
+            handler.headers = {"Range": "bytes=0-"}
+            handler.wfile = io.BytesIO()
+            handler.send_response = Mock()
+            handler.send_error = Mock()
+            real_open = Path.open
+            def vanish(self, *args, **kwargs):
+                raise FileNotFoundError(str(self))
+            Path.open = vanish
+            try:
+                handler._serve_file(path)
+            finally:
+                Path.open = real_open
+            handler.send_error.assert_called_once_with(404)
+            handler.send_response.assert_not_called()
+            self.assertEqual(handler.wfile.getvalue(), b"")
+
+    def test_a_file_that_shrinks_closes_the_connection(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "clip.webm"
+            path.write_bytes(b"0123456789")
+            handler = object.__new__(RequestHandler)
+            handler.wfile = io.BytesIO()
+            handler.close_connection = False
+            handler._write_body(io.BytesIO(b"01234"), None, 0, 10)
+            self.assertTrue(handler.close_connection)
+            self.assertEqual(handler.wfile.getvalue(), b"01234")
+
+
 class ListenQueueTests(unittest.TestCase):
     def test_a_burst_of_connections_is_held_not_dropped(self):
         # The server is bound but not accepting, like one busy for a moment.
