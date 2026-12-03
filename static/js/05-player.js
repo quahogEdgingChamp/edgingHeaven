@@ -517,9 +517,12 @@ class Player {
     badge.className = "player-jump";
     badge.hidden = true;
     host.append(badge);
-    let lastTap = 0, lastSide = 0, total = 0, hideTimer = 0;
+    let lastTap = 0, lastSide = 0, total = 0, hideTimer = 0, downX = 0, downY = 0;
+    video.addEventListener("pointerdown", event => { downX = event.clientX; downY = event.clientY; });
     video.addEventListener("pointerup", event => {
       if (event.pointerType === "mouse" || !video.getAttribute("src")) return;
+      // A swipe (Swipe's cards, the feed) is not a tap.
+      if (Math.hypot(event.clientX - downX, event.clientY - downY) > 12) { lastTap = 0; return; }
       const box = video.getBoundingClientRect();
       const x = (event.clientX - box.left) / box.width;
       const side = x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
