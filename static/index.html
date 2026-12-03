@@ -888,6 +888,43 @@
           </div>
         </section>
 
+        <!-- ============================== Library health ============================== -->
+        <section id="healthMode" class="mode-panel" aria-label="Library health">
+          <div class="ranked-layout">
+            <div class="ranked-scroller" id="healthScroller">
+              <div class="ranked-overview">
+                <p id="healthRestart" class="health-notice" role="status" hidden>Restart the server to turn this page on.</p>
+                <div id="healthStats" class="ranked-stats"></div>
+                <section class="ranked-section" aria-labelledby="healthTitle">
+                  <div class="ranked-section-head">
+                    <h2 id="healthTitle">Files that do not play</h2>
+                    <span id="healthNote" class="subtle health-progress" role="status" aria-live="polite"></span>
+                    <button id="healthScan" type="button" class="primary-button small-button"><svg aria-hidden="true"><use href="#i-refresh" /></svg><span>Check library</span></button>
+                  </div>
+                  <div id="healthFilter" class="health-filters" role="group" aria-label="Show">
+                    <button type="button" class="chip" data-health-filter="all">All <span></span></button>
+                    <button type="button" class="chip" data-health-filter="cantplay">Can't play <span></span></button>
+                    <button type="button" class="chip" data-health-filter="playback">Playback problems <span></span></button>
+                    <button type="button" class="chip" data-health-filter="hidden">Hidden <span></span></button>
+                    <button type="button" class="chip" data-health-filter="info">Info <span></span></button>
+                  </div>
+                  <div id="healthError" class="health-error" role="alert" hidden><span id="healthErrorText"></span><button id="healthErrorRetry" type="button" class="ghost-button small-button">Try loading again</button></div>
+                  <p id="healthLoading" class="subtle ranked-empty" hidden>Loading the last check…</p>
+                  <ol id="healthRows" class="health-rows" aria-label="Files with problems"></ol>
+                  <div id="healthEmpty" class="health-empty" hidden>
+                    <strong>No problems found</strong>
+                    <span id="healthEmptyNote" class="subtle"></span>
+                    <button id="healthEmptyScan" type="button" class="ghost-button small-button"><svg aria-hidden="true"><use href="#i-refresh" /></svg>Check library</button>
+                  </div>
+                  <p id="healthNone" class="subtle ranked-empty" hidden>Nothing here with this filter.</p>
+                  <p id="healthOldNote" class="subtle" hidden></p>
+                  <p class="subtle storage-scope">The check reads only the first bytes of each file, never a whole video. Playback problems come from the clips you watched; a dropped connection is usually the network, not the file. Nothing is changed unless you press a button.</p>
+                </section>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- ============================== Bookmarks ============================== -->
         <section id="bookmarksMode" class="mode-panel" aria-label="Bookmarks">
           <div class="ranked-layout">
@@ -2482,5 +2519,6 @@
     <script src="/js/42-smart.js?v=16" defer></script>
     <script src="/js/43-twitter.js?v=16" defer></script>
     <script src="/js/44-storage.js?v=16" defer></script>
+    <script src="/js/45-health.js?v=16" defer></script>
   </body>
 </html>

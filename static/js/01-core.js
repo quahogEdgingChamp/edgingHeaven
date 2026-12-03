@@ -144,6 +144,7 @@ const ALL_MODES = [
   "downloads",
   "bookmarks",
   "storage",
+  "health",
   "dgrid",
   "djunk",
   "dsimilar",
