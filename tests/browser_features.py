@@ -188,6 +188,21 @@ with tempfile.TemporaryDirectory(prefix="heaven-features-") as tmp:
         ticks = page.evaluate("controls.toktinderSeekMarks.children.length")
         check("marked moments show on the seek bar", ticks == 1, ticks)
 
+        # ---- Video deck: the shared player plays and picks up a dropped connection where it was
+        has_player = page.evaluate("!!playerFor(controls.toktinderVideo) && !!controls.toktinderTransport.querySelector('[data-pt=seek]')")
+        check("Video deck has a player with the transport wired", has_player)
+        page.evaluate("() => { const v = controls.toktinderVideo; v.currentTime = 1; playerFor(v).play(); }")
+        page.wait_for_function("!controls.toktinderVideo.paused && controls.toktinderVideo.currentTime > 1.3", timeout=15000)
+        check("Video deck clip plays", True)
+        before = page.evaluate("""() => { const v = controls.toktinderVideo;
+                                          return { at: v.currentTime, resumed: playerFor(v).resume({ force: true }), src: v.getAttribute('src') }; }""")
+        page.wait_for_function(f"""() => {{ const v = controls.toktinderVideo;
+                                    return v.readyState >= 2 && !v.paused && v.currentTime > {before['at']} + 0.3; }}""", timeout=15000)
+        after = page.evaluate("controls.toktinderVideo.currentTime")
+        check("Video deck resumes at the same second after a dropped connection",
+              before["resumed"] and before["src"].endswith("&resume=1") and before["at"] < after < before["at"] + 3,
+              {**before, "after": after})
+
         # ---- Highlights plays the marked span
         library.set_marks(videos[1]["path"], [[2, 4]])
         page.evaluate("() => loadMarks(true)")
