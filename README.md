@@ -4,13 +4,13 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-three modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+- Twenty-four modes, grouped the same way in the sidebar, the overview and the phone mode picker:
   - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Rediscover`
   - **Dangerous** (they delete files, red everywhere): `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders`
   - **Sit back:** `Escalation` (which now includes the old Stream mode), `Session`,
     `Beat`, `Red light`, `Dice`, `Mosaic`
   - **Your best:** `Ladder`, `Spotlight`, `Highlights`
-  - **Your library:** `Gallery`, `Collection`, `Duel`, and the `Bookmarks`, `Downloads` and `Storage` pages
+  - **Your library:** `Gallery`, `Collection`, `Duel`, and the `Bookmarks`, `Downloads`, `Storage` and `Library health` pages
 - Two levels of keep: **Keep** and **Love** (swipe up, `↑` or `L`). Love counts
   as kept everywhere; `Show` gains a `Loved` option in every mode
 - **Smart order** (Adjust → Order: `Shuffled` / `Smart`, off by default) in
@@ -385,6 +385,28 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
   trash, skipped files and any other files in a folder are not included. It only
   looks; deleting stays in Dangerous and Settings → Remove a model
 
+### Library health
+
+- Every file that cannot play in the browser or keeps failing, one row each,
+  with the reason in plain words: `Can't play` (an MPEG-TS stream under an
+  .mp4 name, an unfinished download, real DRM, a container no browser plays, a
+  "photo" that is not one), `Keeps failing` (from `data/playback.jsonl`: errors
+  with what the browser said, freezes, dropped connections — those are usually
+  the network, not the file), `Hidden` (files hidden as unreadable) and `Info`
+  (a stray DRM header the server hides, so it plays here)
+- Tiles for each, and how many files were checked and when; filter chips
+  `All / Can't play / Playback problems / Hidden / Info`
+- **Check library** reads only the first bytes of each file (and an MP4's box
+  layout), never a whole video, on the server's own thread; the page shows
+  `Checked 1,200 of 5,656` while it runs. The answers are kept in
+  `data/health.json` with each file's size and time, so the next check only
+  reads new or changed files. The first visit checks by itself
+- On a row: **Play** opens it in the Gallery's preview, **Try again** (hidden
+  files) puts it back in every mode, **Move to trash** moves it to the trash
+  with Undo. Nothing converts files: that needs ffmpeg, which is not installed
+- Needs the server restarted once after updating; until then the page says so
+  and lists only the files this browser hid
+
 ### Remove a model (Settings)
 
 Pick a model (a top-level folder, or one only simp still has records of), see what
@@ -571,9 +593,16 @@ models): totals, order, bars that line up, Videos / Photos, A–Z, search, Show
 all, free space, a file arriving while the page is open, and a 320 px phone:
 `python3 tests/browser_storage.py`.
 
+`tests/browser_health.py` checks Library health on a copy of the test library
+with problems added (an MPEG-TS file named .mp4, a cut-short MP4, a stray DRM
+header, a hidden photo, playback log entries): wording, tiles, the check's
+progress, filters, Play, Try again, trash and Undo, a second check reading only
+the changed file, a 320 px phone, the empty state, and a server without the
+feature: `python3 tests/browser_health.py`.
+
 ## Notes
 
-- Ratings, duel rankings, marked moments, session history, settings and the PIN hash are stored in `data/state.json`; seen times in `data/seen.json`; smart order's watch signals and revisit schedule in `data/watch.json` and every duel in `data/duels.json` (deleting either only makes smart order start learning again); video stills in `data/thumbs/` (safe to delete — they are remade on demand). Clips that freeze or fail on a phone are logged with what the browser reported in `data/playback.jsonl` (capped at 512 KB, safe to delete).
+- Ratings, duel rankings, marked moments, session history, settings and the PIN hash are stored in `data/state.json`; seen times in `data/seen.json`; smart order's watch signals and revisit schedule in `data/watch.json` and every duel in `data/duels.json` (deleting either only makes smart order start learning again); video stills in `data/thumbs/` (safe to delete — they are remade on demand). Clips that freeze or fail on a phone are logged with what the browser reported in `data/playback.jsonl` (capped at 512 KB, safe to delete). Library health's last check is in `data/health.json` (safe to delete; the next check reads every file again).
 - The page's code is split into ordered plain scripts in `static/js/` (no build step). They share one global scope, in file order, so the browser tests can call `setMode()`, `state`, etc. directly.
 - Forgot the PIN: stop the server, set `"lock": null` and `"lockTokens": {}` in `state.json`, start it again.
 - If you switch to a different media directory, saved ratings are cleared so the state matches the new library.

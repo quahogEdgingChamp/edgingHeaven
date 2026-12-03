@@ -2594,3 +2594,37 @@ body.immersive .survivor-done { padding: calc(58px + env(safe-area-inset-top)) 1
 .player-jump[data-side="left"] { left: 12%; }
 .player-jump[data-side="right"] { right: 12%; }
 .player-jump[hidden] { display: none; }
+/* ---- Library health (files that cannot play, and why) ---- */
+/* Status is an icon, a word and a colour together, never colour alone.
+   Can't play is the danger hue, keeps failing and hidden the warning one,
+   information stays muted. */
+.health-notice { padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line)); border-radius: var(--r-md);
+  background: var(--surface-2); font-size: 0.875rem; }
+.health-progress { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.health-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.health-filters .chip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.health-filters .chip.active span { color: inherit; }
+.health-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+  border-radius: var(--r-md); background: var(--danger-soft); color: var(--danger); font-size: 0.875rem; }
+.health-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.health-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: 0.875rem; }
+.health-status { display: inline-flex; align-items: center; gap: 6px; align-self: start; padding-top: 1px; font-size: 0.8125rem; font-weight: 620; color: var(--muted); }
+.health-status svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.health-row.is-cantplay { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.health-row.is-cantplay .health-status { color: var(--danger); }
+.health-row.is-playback .health-status, .health-row.is-hidden .health-status { color: var(--warn); }
+.health-body { min-width: 0; display: grid; gap: 3px; }
+.health-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.health-problem { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.health-problem + .health-problem { color: var(--muted); }
+.health-meta { font-size: 0.75rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.health-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.health-actions svg { width: 16px; height: 16px; }
+.health-empty { display: grid; justify-items: start; gap: 8px; padding: 18px 16px; border: 1px dashed var(--line-2); border-radius: var(--r-md); }
+.health-empty strong { font-size: 1rem; font-weight: 650; color: var(--keep); }
+/* Phones: the status sits above the name, the buttons go under the text. */
+@media (max-width: 760px) {
+  .health-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .health-actions { justify-content: flex-start; }
+}
