@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs, unquote, urlparse
 from faststart import layout as faststart_layout, read_chunks
+from health import HealthScanner, playback_summary
 from simpjobs import SimpError, SimpJobs, tree_bytes, valid_model
 
 
@@ -293,7 +294,7 @@ LOCK_FREE_ATTEMPTS = 5
 # Reachable without unlocking: the page itself, so it can show the PIN pad.
 PUBLIC_PATHS = {"/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/api/lock", "/api/unlock"}
 STATIC_JS_RE = re.compile(r"/js/[0-9a-z-]+\.js")
-FEATURES = ["love", "marks", "sessions", "lock", "simp", "bookmarks", "additions", "dangerousKept", "cleanup", "modelReset", "smart"]
+FEATURES = ["love", "marks", "sessions", "lock", "simp", "bookmarks", "additions", "dangerousKept", "cleanup", "modelReset", "smart", "health"]
 # Downloads (simpjobs.py): /api/simp/jobs/<id>/log and /api/simp/jobs/<id>/cancel.
 SIMP_JOB_RE = re.compile(r"/api/simp/jobs/([a-f0-9]{12})/(log|cancel|arrivals)")
 # Bookmark previews: /api/simp/previews/<model, URL-encoded>/<n>.<ext>
@@ -904,6 +905,56 @@ class MediaLibrary:
             self.scan()
         return count
 
+    def unmark_broken(self, relative_path) -> bool:
+        """Library health's Try again for one file: forget that it was
+        unreadable and put it back in the catalog as a download would (an
+        addition), so pages pick it up without reloading or reshuffling."""
+        with self.lock:
+            broken = self.state.get("brokenPaths", set())
+            if not isinstance(relative_path, str) or relative_path not in broken:
+                return False
+            broken.discard(relative_path)
+            self._save_state()
+            if self.media_dir is None:
+                return True
+            fs_path = self.fs_paths.get(relative_path, relative_path)
+            found = self._catalog_entry(self.media_dir, self.media_dir / fs_path, broken)
+            if found is not None and found[0]["path"] not in self._catalog_paths():
+                payload, is_image, real_path = found
+                if real_path:
+                    self.fs_paths[payload["path"]] = real_path
+                self.catalog["images" if is_image else "videos"].append(payload)
+                self.appended.append((payload["path"], "image" if is_image else "video"))
+                self.catalog["updatedAt"] = utc_now_iso()
+            return True
+
+    def health_files(self) -> list:
+        """Every file the library lists, plus the ones hidden as unreadable,
+        as (path, absolute path), for Library health to check."""
+        with self.lock:
+            root = self.media_dir
+            if root is None:
+                return []
+            paths = [item["path"] for key in ("images", "videos") for item in self.catalog[key]]
+            paths += sorted(self.state.get("brokenPaths", set()))
+            return [(path, root / self.fs_paths.get(path, path)) for path in dict.fromkeys(paths)]
+
+    def hidden_files(self) -> list:
+        """Files hidden as unreadable that are still on the drive."""
+        with self.lock:
+            broken = sorted(self.state.get("brokenPaths", set()))
+        hidden = []
+        for path in broken:
+            source = self.resolve_media_path(path)
+            if source is None:
+                continue
+            try:
+                size = source.stat().st_size
+            except OSError:
+                continue
+            hidden.append({"path": path, "size": size})
+        return hidden
+
     def clear_ratings(self) -> None:
         with self.lock:
             self.state["ratings"] = {}
@@ -1445,12 +1496,24 @@ class MediaLibrary:
                 raise ValueError("The library changed. Reload before deleting.")
             item = next((item for key in ("images", "videos")
                          for item in self.catalog[key] if item["path"] == relative_path), None)
+            if item is None and relative_path in self.state.get("brokenPaths", set()):
+                # Hidden as unreadable, so not in the catalog: Library health
+                # still offers to trash it. It stays hidden if restored.
+                item = self._hidden_item(relative_path)
             token = self._move_to_trash(relative_path, item)
             for key in ("images", "videos"):
                 self.catalog[key] = [i for i in self.catalog[key] if i["path"] != relative_path]
             self.catalog["updatedAt"] = utc_now_iso()
             # Keep ratings on disk so restoring also survives a process restart.
             return {"token": token, "path": relative_path, "updatedAt": self.catalog["updatedAt"]}
+
+    def _hidden_item(self, relative_path):
+        source = self.resolve_media_path(relative_path)
+        if source is None:
+            return None
+        folder = relative_path.rsplit("/", 1)[0] if "/" in relative_path else ""
+        info = source.stat()
+        return {"path": relative_path, "folder": folder, "size": info.st_size, "mtime": int(info.st_mtime)}
 
     def trash_many(self, paths, expected_library):
         """Trash several files in one request (Grid, Look-alikes, Junk,
@@ -1849,6 +1912,23 @@ class AppServer(ThreadingHTTPServer):
         self.pin_failures = 0
         self.pin_blocked_until = 0.0
         self.pin_lock = threading.Lock()
+        # Library health: header checks of every file, on its own thread,
+        # with the answers kept next to state.json (health.json).
+        self.health = HealthScanner(library.state_path.parent / "health.json", library.health_files,
+                                    lambda: library.media_dir)
+
+    def health_payload(self) -> dict:
+        library = self.library
+        hidden = library.hidden_files()
+        with library.lock:
+            present = {item["path"]: item.get("size", 0) for key in ("images", "videos") for item in library.catalog[key]}
+        present.update((item["path"], item["size"]) for item in hidden)
+        payload = self.health.snapshot(present)
+        for issue in payload["issues"]:
+            issue["size"] = present.get(issue["path"], issue["size"])
+        payload["hidden"] = hidden
+        payload["playback"] = playback_summary(library.playback_log_path, present)
+        return payload
 
     def pin_wait(self) -> int:
         return max(0, int(self.pin_blocked_until - time.monotonic() + 0.999))
@@ -2105,6 +2185,10 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/library-status":
             self._send_json(self.server.library.availability_payload())
+            return
+
+        if parsed.path == "/api/health":
+            self._send_json(self.server.health_payload())
             return
 
         if parsed.path == "/api/library-additions":
@@ -2365,6 +2449,22 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             self.server.library.mark_broken(relative_path)
             self._send_json({"ok": True})
+            return
+
+        if parsed.path == "/api/broken/clear":
+            if not self.server.library.unmark_broken(payload.get("path")):
+                self._send_json({"error": "That file is not hidden."}, HTTPStatus.NOT_FOUND)
+                return
+            path = payload["path"]
+            self._send_json({"ok": True, "path": path, **self.server.library.restored_payload(path)})
+            return
+
+        if parsed.path == "/api/health/scan":
+            if self.server.library.media_dir is None:
+                self._send_json({"error": "No library is open."}, HTTPStatus.CONFLICT)
+                return
+            self.server.health.start()
+            self._send_json(self.server.health_payload())
             return
 
         if parsed.path == "/api/clear-broken":
