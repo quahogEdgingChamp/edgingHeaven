@@ -101,8 +101,10 @@ video.error = { code: 2 };
 video.fire("error");
 assert.strictEqual(video.getAttribute("src"), "/media?path=a.mp4&v=4&resume=1");
 video.error = null;
+video.playbackRate = 1; // what a reload does
 video.fire("loadedmetadata");
 assert.strictEqual(video.currentTime, 12.5);
+assert.strictEqual(video.playbackRate, 1.5, "a resume keeps the clip's speed");
 assert.deepStrictEqual(posts.slice(-2).map(p => p.kind), ["error", "resume"]);
 for (const n of [2, 3]) {
   video.error = { code: 2 }; video.currentTime = 20;

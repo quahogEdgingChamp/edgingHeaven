@@ -303,7 +303,8 @@ class Player {
     const next = `${base}&resume=${this.resumes}`;
     video.addEventListener("loadedmetadata", () => {
       if (video.getAttribute("src") !== next) return;
-      // Runs after load()'s own loadedmetadata handler, so this seek wins.
+      // A reload resets the rate to 1; Escalation and the stages run faster.
+      video.playbackRate = this.rate ?? 1;
       if (at > 0.1) {
         const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.1) : at;
         try { video.currentTime = Math.min(at, end); } catch (error) { /* plays from the start */ }
