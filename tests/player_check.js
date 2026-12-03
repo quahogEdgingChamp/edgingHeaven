@@ -95,6 +95,7 @@ assert.strictEqual(video.muted, true, "muted until the page has had a tap");
 context.state.audioUnlocked = true;
 
 // ---- a dropped connection resumes at the same second, three times ----
+video.fire("play"); // the clip was playing
 video.currentTime = 12.5; video.paused = true;
 video.error = { code: 2 };
 video.fire("error");
@@ -126,6 +127,10 @@ second.load({ path: "bad.mp4" });
 video.error = { code: 4, message: "Failed to init decoder" };
 video.fire("error");
 assert.strictEqual(video.getAttribute("src"), "/media?path=bad.mp4&v=4&retry=1", "first failure retries");
+// The retry starts the clip like the first load would have.
+const playsBefore = video.plays;
+video.fire("loadedmetadata");
+assert.strictEqual(video.plays, playsBefore + 1, "a file that works on the retry plays");
 video.fire("error");
 assert.deepStrictEqual(broken, ["bad.mp4"]);
 assert.deepStrictEqual(brokenItem, { path: "bad.mp4" });
@@ -146,6 +151,22 @@ attachPlayer(video).load({ path: "bad2.mp4" });
 video.error = { code: 3 };
 video.fire("error"); video.fire("error");
 assert.strictEqual(context.skipOnScreenCalls, 1);
+
+// A paused clip (a Feed neighbour) that loses its connection is reloaded
+// where it was but not started.
+video = fakeVideo();
+const neighbour = attachPlayer(video, { mode: "feed" });
+neighbour.load({ path: "n.mp4" }, { autoplay: false });
+video.fire("loadedmetadata");
+video.fire("loadeddata");
+video.currentTime = 4;
+video.error = { code: 2 };
+video.fire("error");
+assert.strictEqual(video.getAttribute("src"), "/media?path=n.mp4&v=4&resume=1");
+video.error = null;
+video.fire("loadedmetadata");
+assert.strictEqual(video.currentTime, 4);
+assert.strictEqual(video.plays, 0, "a paused neighbour stays paused");
 
 // ---- the freeze watchdog ----
 intervals = []; posts.length = 0;

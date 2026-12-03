@@ -161,21 +161,29 @@ class Player {
     if (loop !== undefined) video.loop = loop;
     video.playsInline = true;
     this.applyAudio();
-    const token = loadVideoSource(video, item);
+    this.wantsPlay = false;
+    this.token = loadVideoSource(video, item);
     video.preload = preload;
-    video.addEventListener("loadedmetadata", () => {
-      if (!isCurrentLoad(video, token)) return;
-      video.playbackRate = this.rate;
-      this.options.onReady?.(video);
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const at = typeof this.start === "function" ? this.start(duration) : this.start;
-      const autoplay = typeof this.autoplay === "function" ? this.autoplay() : this.autoplay;
-      if (autoplay) playWhenReady(video, token, at);
-      else if (Number.isFinite(at) && at > 0) {
-        try { video.currentTime = at; } catch (error) { /* stays at 0 */ }
-      }
-    }, { once: true });
-    return token;
+    return this.token;
+  }
+
+  // Every time metadata arrives for the current load: the first time, and
+  // again after the one automatic retry (`&retry=1`), so a file that works
+  // on the second try starts like it would have on the first. A resume
+  // (`&resume=N`) sets its own position and is left alone here.
+  onMetadata() {
+    const video = this.video;
+    if (!this.item || !isCurrentLoad(video, this.token)) return;
+    if (/&resume=\d+$/.test(video.getAttribute("src") || "")) return;
+    video.playbackRate = this.rate;
+    this.options.onReady?.(video);
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    const at = typeof this.start === "function" ? this.start(duration) : this.start;
+    const autoplay = typeof this.autoplay === "function" ? this.autoplay() : this.autoplay;
+    if (autoplay) playWhenReady(video, this.token, at);
+    else if (Number.isFinite(at) && at > 0) {
+      try { video.currentTime = at; } catch (error) { /* stays at 0 */ }
+    }
   }
 
   play() {
@@ -232,6 +240,12 @@ class Player {
       retryCounts.delete(video.dataset.path);
       noteMediaLoaded();
     });
+    video.addEventListener("loadedmetadata", () => this.onMetadata());
+    // Whether the clip is meant to be playing, as opposed to what `paused`
+    // says right after an error: a resume restarts only a clip that was
+    // playing (or about to), never a paused neighbour in the Feed.
+    video.addEventListener("play", () => { this.wantsPlay = true; });
+    video.addEventListener("pause", () => { if (!video.error) this.wantsPlay = false; });
     video.addEventListener("ended", () => this.options.onEnded?.());
     video.addEventListener("timeupdate", () => {
       // Ten seconds of clean playback past the last resume: the link is fine
@@ -283,9 +297,7 @@ class Player {
     if (this.resumes >= RESUME_LIMIT) return false;
     this.resumes += 1;
     const at = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-    // An element that errored mid-clip may already read as paused; treat a
-    // clip that had started (or was meant to autoplay) as playing.
-    const play = force || !video.paused || video.autoplay || this.autoplay === true || at > 0;
+    const play = force || !video.paused || this.wantsPlay;
     this.resumeAt = at;
     reportPlayback(video, "resume", { attempt: this.resumes });
     const next = `${base}&resume=${this.resumes}`;
