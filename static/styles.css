@@ -2697,3 +2697,108 @@ body:not([data-theme="light"]) :is(.panel, .settings-card, .hub-stats > div, .ov
     border-color: transparent;
   }
 }
+
+/* Mix stories (48-mixstories.js) */
+/* The row sits on the page background in every theme; the viewer is always
+   dark, like any media stage. Avatars are initials on a colour hashed from
+   the model's name (--hue), so the row loads no images at all. */
+.mix-stories {
+  display: flex; gap: 12px; padding: 6px 2px 10px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mix-stories::-webkit-scrollbar { display: none; }
+.mix-bubble-cell { flex: none; }
+.mix-bubble {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 76px; padding: 2px 0; border: 0; background: none; color: var(--text);
+  border-radius: var(--r-sm);
+}
+.mix-bubble:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mix-bubble-ring {
+  display: grid; place-items: center; width: 70px; height: 70px; border-radius: 50%;
+  padding: 3px; background: var(--line-2);
+}
+.mix-bubble[data-unseen="true"] .mix-bubble-ring {
+  background: conic-gradient(from 210deg, var(--accent), var(--love), var(--pass), var(--accent));
+}
+.mix-avatar {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; box-sizing: border-box;
+  background: hsl(var(--hue, 200) 45% 38%); color: #fff;
+  font-size: var(--fs-title); font-weight: 700; letter-spacing: 0.02em;
+}
+/* A gap of page colour between the ring and the avatar. */
+.mix-bubble-ring > .mix-avatar { border: 3px solid var(--bg); }
+.mix-bubble[data-unseen="false"] .mix-avatar { filter: saturate(0.6); }
+.mix-bubble-name {
+  max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: var(--fs-label); color: var(--text);
+}
+.mix-bubble[data-unseen="false"] .mix-bubble-name { color: var(--muted); }
+.mix-bubble:active .mix-bubble-ring { transform: scale(0.95); }
+
+/* The viewer */
+.mix-story {
+  position: fixed; inset: 0; z-index: 72; display: flex; justify-content: center;
+  background: var(--media-bg); color: var(--on-media); overscroll-behavior: contain;
+}
+.mix-story:focus { outline: none; }
+.mix-story-frame {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%;
+  padding: max(8px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
+  transition: transform var(--dur-short) var(--ease-standard), opacity var(--dur-short) var(--ease-standard);
+}
+.mix-story-frame.is-entering { animation: mix-story-in var(--dur-medium) var(--ease-standard); }
+@keyframes mix-story-in { from { opacity: 0.3; transform: scale(0.97); } }
+.mix-story-bars { display: flex; gap: 3px; padding: 0 10px; }
+.mix-story-bar { flex: 1 1 0; height: 3px; border-radius: var(--r-full); background: rgba(255, 255, 255, 0.3); overflow: hidden; }
+.mix-story-bar > i { display: block; height: 100%; background: var(--on-media); transform: scaleX(0); transform-origin: left; }
+.mix-story-head { display: flex; align-items: center; gap: 10px; padding: 8px 4px 8px 12px; }
+.mix-story-avatar { flex: none; width: 36px; height: 36px; font-size: var(--fs-label); }
+.mix-story-who { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.mix-story-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-body-lg); }
+.mix-story-when { flex: none; font-size: var(--fs-label); color: var(--on-media-muted); }
+.mix-story-close {
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px;
+  border: 0; border-radius: 50%; background: none; color: var(--on-media);
+}
+.mix-story-close svg { width: 24px; height: 24px; }
+.mix-story-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: var(--r-md);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.mix-story-photo, .mix-story-clip, .mix-story-clip > video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+}
+.mix-story-photo { pointer-events: none; }
+.mix-story-wait { position: absolute; top: 50%; left: 50%; margin: -13px 0 0 -13px; }
+.mix-story-paused {
+  position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 64px; height: 64px;
+  margin: -32px 0 0 -32px; border-radius: 50%; background: var(--glass); pointer-events: none;
+}
+.mix-story-paused svg { width: 28px; height: 28px; fill: var(--on-media); }
+.mix-story-burst {
+  position: absolute; top: 50%; left: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  opacity: 0; pointer-events: none; background: var(--keep);
+  -webkit-mask: var(--heart-mask) center / contain no-repeat; mask: var(--heart-mask) center / contain no-repeat;
+}
+.mix-story-burst[data-rating="love"] { background: var(--love); }
+.mix-story-burst.is-on { animation: feed-keep-pop 650ms ease-out forwards; }
+.mix-story-actions { display: flex; gap: 10px; padding: 10px 12px 0; }
+.mix-story-rate {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 8px 12px; border: 1px solid var(--glass-line); border-radius: var(--r-full);
+  background: var(--glass); color: var(--on-media); font-size: var(--fs-body); font-weight: 650;
+  transition: background var(--dur-short) var(--ease-standard), border-color var(--dur-short) var(--ease-standard);
+}
+.mix-story-rate svg { width: 20px; height: 20px; }
+.mix-story-rate[data-rating="dislike"] svg { color: #ff9d94; }
+.mix-story-rate[data-rating="like"] svg { color: #9fe7c8; fill: currentColor; }
+.mix-story-rate[data-rating="love"] svg { color: #ffd27a; fill: currentColor; }
+.mix-story-rate[aria-pressed="true"] { background: rgba(255, 255, 255, 0.92); border-color: transparent; color: #111; }
+.mix-story-rate[aria-pressed="true"][data-rating="dislike"] svg { color: #b0413a; }
+.mix-story-rate[aria-pressed="true"][data-rating="like"] svg { color: #25705a; }
+.mix-story-rate[aria-pressed="true"][data-rating="love"] svg { color: #9a6a00; }
+/* Holding pauses and clears the chrome, so the picture can be looked at. */
+.mix-story.is-held :is(.mix-story-head, .mix-story-actions, .mix-story-bars) { opacity: 0; }
+.mix-story :is(.mix-story-head, .mix-story-actions, .mix-story-bars) { transition: opacity var(--dur-short) var(--ease-standard); }
