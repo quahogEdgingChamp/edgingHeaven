@@ -406,6 +406,7 @@ function toggleVideoAudio() {
   applySessionAudio();
   applyMosaicAudio();
   applyFeedAudio();
+  applyMixAudio();
   playCornerClips();
   playToktinderVideo();
   playEscalationVideo();
