@@ -35,7 +35,7 @@ const SMART_HEAD = 600;
 // (the folder just dealt from draws again at once). A fresh draw per folder
 // per card is 600 x folders Beta draws, most of a second on a big library.
 const SMART_REDRAW = 20;
-const SMART_ORDER_MODES = ["swipe", "toktinder", "feed", "rediscover", "escalation", "session", "mosaic", "beat", "redlight", "dice", "spotlight"];
+const SMART_ORDER_MODES = ["swipe", "toktinder", "feed", "mix", "rediscover", "escalation", "session", "mosaic", "beat", "redlight", "dice", "spotlight"];
 const SMART_DAY = 86400;
 const smart = { why: new Map(), recentFolders: new Map(), stats: null, statsKey: "", prints: null, printsLoading: null, primed: false, priming: null };
 

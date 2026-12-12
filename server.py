@@ -92,6 +92,14 @@ DEFAULT_SETTINGS = {
     "feedVolume": 1.0,
     # false: clips loop. true: a clip that ends scrolls on to the next.
     "feedAutoAdvance": False,
+    # Mix (static/js/47-mix.js): photos and clips as a feed of posts.
+    "mixFolders": [],
+    "mixRatingFilter": "all",
+    "mixOrder": "random",
+    "mixBlend": "even",
+    "mixCarousels": True,
+    "mixStories": True,
+    "mixVolume": 0.6,
     # Pick a folder first, then a file inside it, so a 1,000-file folder does
     # not crowd out a 12-file one in every mode. See the picker notes in app.js.
     "balancedFolders": True,

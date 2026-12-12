@@ -159,7 +159,7 @@ function sanitizeModeSettings() {
     state.settings[`${mode}Order`] = pick(state.settings[`${mode}Order`], ["random", "smart"], "random");
   });
 
-  ["session", "gallery", "mosaic", "feed", "dangerous", "duel", "rediscover", ...PLAY_MODES.filter((mode) => mode !== "spotlight")].forEach((mode) => {
+  ["session", "gallery", "mosaic", "feed", "mix", "dangerous", "duel", "rediscover", ...PLAY_MODES.filter((mode) => mode !== "spotlight")].forEach((mode) => {
     state.settings[`${mode}Folders`] = sanitizeFolderSelection(
       state.settings[`${mode}Folders`],
       state.library.folders || []

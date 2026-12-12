@@ -170,7 +170,7 @@ function renderFavoriteLaunchers(container, title) {
   head.innerHTML = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
   head.append(title);
   container.append(head);
-  ["escalation", "session", "beat", "ladder", "highlights", "mosaic", "feed"].forEach(mode => {
+  ["escalation", "session", "beat", "ladder", "highlights", "mosaic", "feed", "mix"].forEach(mode => {
     const card = MODE_CARDS.find(c => c.mode === mode);
     const chip = document.createElement("button");
     chip.className = "chip";

@@ -201,7 +201,7 @@ function wakeIdle() {
 
 /* Keep the screen on while something is playing on its own. A phone that
    dims in the middle of a stream is the most common annoyance there is. */
-const WAKE_MODES = ["escalation", "session", "mosaic", "feed", "toktinder", "beat", "redlight", "dice", "ladder", "spotlight", "highlights"];
+const WAKE_MODES = ["escalation", "session", "mosaic", "feed", "mix", "toktinder", "beat", "redlight", "dice", "ladder", "spotlight", "highlights"];
 let wakeLock = null;
 
 async function syncWakeLock() {

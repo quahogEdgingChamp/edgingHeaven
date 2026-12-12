@@ -25,3 +25,15 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Tokens added (static/styles.css): --fs-label 12, --fs-label-lg 13, --fs-body 14, --fs-body-lg 15 (phone body), --fs-title 16, --fs-title-lg 20, --fs-headline 24, --fs-display 28 px; --dur-short 150 ms, --dur-medium 250 ms, --ease-standard cubic-bezier(.2,0,0,1). Radii unchanged (8/12/16/22/full).
 - Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
 - Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
+
+## Mix feed (photos + clips as posts) · Firefox for Android 158–161
+- Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.
+  bugzilla 1897707 (filed FF126) · checked 2026-12-12
+- A horizontal `scroll-snap-type: x mandatory` track inside a vertical scroller: no definitive Android bug found, but related open ones exist (1743216, 1917945). `overscroll-behavior-x: contain` on the track; test sideways swipes on the phone.
+  bugzilla 1743216, 1917945 · checked 2026-12-12
+- `content-visibility: auto` + `contain-intrinsic-size: auto <guess>` is Baseline 2024; `scrollend` is Baseline Dec 2025 (feature-detect anyway).
+  MDN content-visibility, scrollend_event · checked 2026-12-12
+- Instagram's feed box runs 4:5 tall to 1.91:1 wide; a 3:4 feed ratio (2025) is claimed only by marketing blogs, unverified. Mix clamps to 4:5..1.91 and letterboxes, never crops.
+  buffer.com/library/instagram-image-size · checked 2026-12-12
+- Picking photo vs clip per post by coin flip gave six photo posts in a row on an "even" mix in a test run; a credit counter with ±0.15 jitter spreads them.
+  local test (tests/browser_mix.py) · checked 2026-12-12

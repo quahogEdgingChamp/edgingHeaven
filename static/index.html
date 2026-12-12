@@ -14,7 +14,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23b7ecd3'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%23102e29'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=16" />
+    <link rel="stylesheet" href="/styles.css?v=17" />
   </head>
   <body data-mode="home">
     <!-- One sprite for every interface icon; buttons reference it with <use>. -->
@@ -1183,6 +1183,73 @@
             </aside>
           </div>
         </section>
+
+        <!-- ============================== Mix =============================== -->
+        <!-- Photos and clips in one scrolling feed of posts (47-mix.js), with a
+             Stories row of each model's newest files (48-mixstories.js). -->
+        <section id="mixMode" class="mode-panel">
+          <div class="mix-layout">
+            <div class="stage-toolbar">
+              <span id="mixProgress" class="tool-note"></span>
+              <button id="mixTopButton" class="tool-button" aria-label="Back to top"><svg aria-hidden="true"><use href="#i-chevron" /></svg><span class="label">Top</span></button>
+              <button id="mixFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
+              <button id="mixDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+            </div>
+            <div id="mixScroller" class="mix-scroller">
+              <div id="mixStories" class="mix-stories" role="list" aria-label="Stories" hidden></div>
+              <div id="mixPosts" class="mix-posts"></div>
+              <p id="mixEnd" class="mix-end subtle" hidden></p>
+              <div id="mixSentinel" class="mix-sentinel" aria-hidden="true"></div>
+            </div>
+            <div id="mixStory" class="mix-story" role="dialog" aria-modal="true" aria-label="Story" hidden></div>
+
+            <aside id="mixDrawer" class="drawer control-panel" data-mode="mix" aria-hidden="true">
+              <header class="drawer-header">
+                <div class="drawer-title"><span class="drawer-kicker">Controls</span><h2>Mix</h2></div>
+                <button id="mixDrawerClose" class="icon-button" aria-label="Close controls"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+              </header>
+              <div class="drawer-body" data-panel="tune">
+                <p id="mixSummary" class="drawer-summary"></p>
+                <section class="cc-section" data-smart-order="mix" hidden>
+                  <h3>Order</h3>
+                  <div class="segmented" role="group" aria-label="Order" data-setting="mixOrder"><button type="button" class="segment" data-value="random">Shuffled</button><button type="button" class="segment" data-value="smart">Smart</button></div>
+                  <p class="subtle">Smart deals what you love, keep and watch through more often, and folders you keep from come up more. Loving a post brings a few like it a little further down.</p>
+                </section>
+                <section class="cc-section">
+                  <h3>Mix</h3>
+                  <div class="segmented" role="group" aria-label="Photos or clips" data-setting="mixBlend">
+                    <button type="button" class="segment" data-value="photos">More photos</button>
+                    <button type="button" class="segment" data-value="even">Even</button>
+                    <button type="button" class="segment" data-value="videos">More clips</button>
+                  </div>
+                  <button class="switch-row" role="switch" aria-checked="true" data-setting="mixCarousels"><span>Group photos from one set into a post you swipe through</span><i aria-hidden="true"></i></button>
+                  <button class="switch-row" role="switch" aria-checked="true" data-setting="mixStories"><span>Stories row: each model's newest files</span><i aria-hidden="true"></i></button>
+                </section>
+                <section class="cc-section">
+                  <h3>Show</h3>
+                  <div id="mixRatingFilter" class="segmented" role="group" aria-label="Which files to show">
+                    <button type="button" class="segment" data-rating-filter="all">All</button>
+                    <button type="button" class="segment" data-rating-filter="unrated">Unrated</button>
+                    <button type="button" class="segment" data-rating-filter="liked">Liked</button>
+                    <button type="button" class="segment" data-rating-filter="loved">Loved</button>
+                  </div>
+                </section>
+                <section class="cc-section">
+                  <h3>Sound</h3>
+                  <button class="sound-toggle" data-global-sound aria-pressed="false">Sound off</button>
+                  <label class="range-row"><span>Clip volume</span><strong data-value-for="mixVolume" data-format="pct"></strong><input type="range" min="0" max="1" step="0.01" data-setting="mixVolume" /></label>
+                  <p class="subtle">Clips start muted, like any feed. The speaker on a clip turns sound on for all of them.</p>
+                </section>
+                <p class="cc-keys">Double-tap or H keep · L love · X pass · ↑ ↓ (J K) next post · ← → photos in a set · Space play</p>
+              </div>
+              <footer class="drawer-footer">
+                <button id="mixShuffleButton" class="primary-button"><svg aria-hidden="true"><use href="#i-shuffle" /></svg>Reshuffle</button>
+                <button id="mixResetSettingsButton" class="text-button"><svg aria-hidden="true"><use href="#i-reset" /></svg>Defaults</button>
+              </footer>
+            </aside>
+          </div>
+        </section>
+
 
         <!-- ============================== Duel ============================== -->
         <section id="duelMode" class="mode-panel">
@@ -2477,52 +2544,54 @@
       </div>
     </div>
 
-    <script src="/js/01-core.js?v=16" defer></script>
-    <script src="/js/02-decks.js?v=16" defer></script>
-    <script src="/js/03-shell.js?v=16" defer></script>
-    <script src="/js/04-escalation.js?v=16" defer></script>
-    <script src="/js/05-media.js?v=16" defer></script>
-    <script src="/js/05-player.js?v=16" defer></script>
-    <script src="/js/06-ratings.js?v=16" defer></script>
-    <script src="/js/07-session.js?v=16" defer></script>
-    <script src="/js/08-gallery.js?v=16" defer></script>
-    <script src="/js/09-controls.js?v=16" defer></script>
-    <script src="/js/10-collection.js?v=16" defer></script>
-    <script src="/js/11-mosaic.js?v=16" defer></script>
-    <script src="/js/12-feed.js?v=16" defer></script>
-    <script src="/js/13-settings.js?v=16" defer></script>
-    <script src="/js/14-picking.js?v=16" defer></script>
-    <script src="/js/15-folders.js?v=16" defer></script>
-    <script src="/js/16-workspace.js?v=16" defer></script>
-    <script src="/js/17-seen.js?v=16" defer></script>
-    <script src="/js/18-duel.js?v=16" defer></script>
-    <script src="/js/19-rediscover.js?v=16" defer></script>
-    <script src="/js/20-dangerous.js?v=16" defer></script>
-    <script src="/js/21-ui.js?v=16" defer></script>
-    <script src="/js/22-play.js?v=16" defer></script>
-    <script src="/js/23-toy.js?v=16" defer></script>
-    <script src="/js/24-privacy.js?v=16" defer></script>
-    <script src="/js/25-marks.js?v=16" defer></script>
-    <script src="/js/26-highlights.js?v=16" defer></script>
-    <script src="/js/27-ladder.js?v=16" defer></script>
-    <script src="/js/28-spotlight.js?v=16" defer></script>
-    <script src="/js/29-beat.js?v=16" defer></script>
-    <script src="/js/30-redlight.js?v=16" defer></script>
-    <script src="/js/31-dice.js?v=16" defer></script>
-    <script src="/js/32-models.js?v=16" defer></script>
-    <script src="/js/33-downloads.js?v=16" defer></script>
-    <script src="/js/34-bookmarks.js?v=16" defer></script>
-    <script src="/js/35-cleanup.js?v=16" defer></script>
-    <script src="/js/36-sortrate.js?v=16" defer></script>
-    <script src="/js/37-removemodel.js?v=16" defer></script>
-    <script src="/js/38-thrill.js?v=16" defer></script>
-    <script src="/js/39-survivor.js?v=16" defer></script>
-    <script src="/js/40-thrill-fx.js?v=16" defer></script>
-    <script src="/js/41-signals.js?v=16" defer></script>
-    <script src="/js/42-smart.js?v=16" defer></script>
-    <script src="/js/43-twitter.js?v=16" defer></script>
-    <script src="/js/44-storage.js?v=16" defer></script>
-    <script src="/js/45-health.js?v=16" defer></script>
-    <script src="/js/46-bottomnav.js?v=16" defer></script>
+    <script src="/js/01-core.js?v=17" defer></script>
+    <script src="/js/02-decks.js?v=17" defer></script>
+    <script src="/js/03-shell.js?v=17" defer></script>
+    <script src="/js/04-escalation.js?v=17" defer></script>
+    <script src="/js/05-media.js?v=17" defer></script>
+    <script src="/js/05-player.js?v=17" defer></script>
+    <script src="/js/06-ratings.js?v=17" defer></script>
+    <script src="/js/07-session.js?v=17" defer></script>
+    <script src="/js/08-gallery.js?v=17" defer></script>
+    <script src="/js/09-controls.js?v=17" defer></script>
+    <script src="/js/10-collection.js?v=17" defer></script>
+    <script src="/js/11-mosaic.js?v=17" defer></script>
+    <script src="/js/12-feed.js?v=17" defer></script>
+    <script src="/js/13-settings.js?v=17" defer></script>
+    <script src="/js/14-picking.js?v=17" defer></script>
+    <script src="/js/15-folders.js?v=17" defer></script>
+    <script src="/js/16-workspace.js?v=17" defer></script>
+    <script src="/js/17-seen.js?v=17" defer></script>
+    <script src="/js/18-duel.js?v=17" defer></script>
+    <script src="/js/19-rediscover.js?v=17" defer></script>
+    <script src="/js/20-dangerous.js?v=17" defer></script>
+    <script src="/js/21-ui.js?v=17" defer></script>
+    <script src="/js/22-play.js?v=17" defer></script>
+    <script src="/js/23-toy.js?v=17" defer></script>
+    <script src="/js/24-privacy.js?v=17" defer></script>
+    <script src="/js/25-marks.js?v=17" defer></script>
+    <script src="/js/26-highlights.js?v=17" defer></script>
+    <script src="/js/27-ladder.js?v=17" defer></script>
+    <script src="/js/28-spotlight.js?v=17" defer></script>
+    <script src="/js/29-beat.js?v=17" defer></script>
+    <script src="/js/30-redlight.js?v=17" defer></script>
+    <script src="/js/31-dice.js?v=17" defer></script>
+    <script src="/js/32-models.js?v=17" defer></script>
+    <script src="/js/33-downloads.js?v=17" defer></script>
+    <script src="/js/34-bookmarks.js?v=17" defer></script>
+    <script src="/js/35-cleanup.js?v=17" defer></script>
+    <script src="/js/36-sortrate.js?v=17" defer></script>
+    <script src="/js/37-removemodel.js?v=17" defer></script>
+    <script src="/js/38-thrill.js?v=17" defer></script>
+    <script src="/js/39-survivor.js?v=17" defer></script>
+    <script src="/js/40-thrill-fx.js?v=17" defer></script>
+    <script src="/js/41-signals.js?v=17" defer></script>
+    <script src="/js/42-smart.js?v=17" defer></script>
+    <script src="/js/43-twitter.js?v=17" defer></script>
+    <script src="/js/44-storage.js?v=17" defer></script>
+    <script src="/js/45-health.js?v=17" defer></script>
+    <script src="/js/46-bottomnav.js?v=17" defer></script>
+    <script src="/js/47-mix.js?v=17" defer></script>
+    <script src="/js/48-mixstories.js?v=17" defer></script>
   </body>
 </html>
