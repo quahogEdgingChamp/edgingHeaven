@@ -454,6 +454,8 @@ async function rateStory(rating) {
   if (currentStoryItem() === item) {
     syncStoryRating();
     if (rating !== "dislike") storyBurst(rating);
+    // Keep and Love are a like: you stay. Pass is a verdict: move on.
+    else stepStory(1);
   }
 }
 

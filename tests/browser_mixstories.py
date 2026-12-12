@@ -254,14 +254,13 @@ with tempfile.TemporaryDirectory(prefix="heaven-mixstories-") as tmp:
         check("Love button rates love; Keep no longer marked", ratings[-1]["rating"] == "love"
               and page.get_attribute('.mix-story-rate[data-rating="like"]', "aria-pressed") == "false")
         page.keyboard.press("x")
-        page.wait_for_function("() => document.querySelector('.mix-story-rate[data-rating=dislike]').getAttribute('aria-pressed') === 'true'")
-        check("X passes", ratings[-1]["rating"] == "dislike")
+        page.wait_for_function("() => currentStoryItem().path === 'Alpha/a05.jpg'")
+        check("X passes and moves on (Keep and Love stay)", ratings[-1] == {"path": "Alpha/a04.jpg", "rating": "dislike"}, ratings[-1])
         sizes = page.eval_on_selector_all(".mix-story-rate, .mix-story-close", "bs => bs.map(b => Math.min(b.offsetWidth, b.offsetHeight))")
         check("Viewer buttons are at least 44 px", min(sizes) >= 44, sizes)
         page.screenshot(path=str(SHOTS / "viewer-rated.png"))
 
         # ---- a photo moves on by itself after 5 s ----
-        page.keyboard.press("ArrowRight")
         page.wait_for_function("() => currentStoryItem().path === 'Alpha/a06.jpg'", timeout=7000)
         check("A photo moves on by itself after 5 s", True)
 

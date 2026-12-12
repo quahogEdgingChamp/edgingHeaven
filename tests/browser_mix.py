@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp:
         kinds = {k for post in posts for k in post}
         check(f"first batch mixes photos and clips ({len(posts)} posts)", kinds == {"photo", "video"}, posts)
         check("every post has header, media, buttons, caption",
-              pg.evaluate("() => [...document.querySelectorAll('.mix-post')].every((p) => p.querySelector('.mix-head .mix-avatar') && p.querySelector('.mix-media') && p.querySelectorAll('.mix-act').length === 3 && p.querySelector('.mix-caption').textContent)"))
+              pg.evaluate("() => [...document.querySelectorAll('.mix-post')].every((p) => p.querySelector('.mix-head .mix-post-avatar') && p.querySelector('.mix-media') && p.querySelectorAll('.mix-act').length === 3 && p.querySelector('.mix-caption').textContent)"))
         check("header names the model (top folder)",
               pg.evaluate("() => mix.posts.every((p) => p.node.querySelector('.mix-who strong').textContent === p.items[0].folder.split('/')[0])"))
         check("progress note counts files", " of " in pg.inner_text("#mixProgress"), pg.inner_text("#mixProgress"))

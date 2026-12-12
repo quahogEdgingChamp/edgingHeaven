@@ -222,7 +222,7 @@ function buildMixPost(post) {
   const head = document.createElement("header");
   head.className = "mix-head";
   const avatar = document.createElement("span");
-  avatar.className = "mix-avatar";
+  avatar.className = "mix-post-avatar";
   avatar.textContent = mixInitials(model);
   avatar.style.setProperty("--hue", String(mixHue(model)));
   const who = document.createElement("div");

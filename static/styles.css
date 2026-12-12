@@ -964,7 +964,7 @@ body.immersive .corner-0 { top: 70px; }
   content-visibility: auto; contain-intrinsic-size: auto 720px;
 }
 .mix-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 56px; }
-.mix-avatar {
+.mix-post-avatar {
   flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
   font-size: var(--fs-label); font-weight: 700; color: #fff; letter-spacing: 0.02em;
   background: linear-gradient(135deg, hsl(var(--hue, 200) 55% 42%), hsl(calc(var(--hue, 200) + 40) 60% 30%));
