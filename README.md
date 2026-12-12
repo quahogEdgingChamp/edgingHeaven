@@ -4,8 +4,8 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-four modes, grouped the same way in the sidebar, the overview and the phone mode picker:
-  - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Rediscover`
+- Twenty-five modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+  - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Mix`, `Rediscover`
   - **Dangerous** (they delete files, red everywhere): `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders`
   - **Sit back:** `Escalation` (which now includes the old Stream mode), `Session`,
     `Beat`, `Red light`, `Dice`, `Mosaic`
@@ -14,7 +14,7 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Two levels of keep: **Keep** and **Love** (swipe up, `↑` or `L`). Love counts
   as kept everywhere; `Show` gains a `Loved` option in every mode
 - **Smart order** (Adjust → Order: `Shuffled` / `Smart`, off by default) in
-  Photo deck, Video deck, Feed, Rediscover, Escalation, Session, Mosaic, Beat,
+  Photo deck, Video deck, Feed, Mix, Rediscover, Escalation, Session, Mosaic, Beat,
   Red light, Dice and Spotlight. See "Smart order" below
 - **Marked moments:** press `B` (or **Mark**) at the start and end of a moment
   in a clip. Highlights plays only those; Escalation, Session, Mosaic and the
@@ -174,6 +174,9 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
     Dangerous modes' keys are in the table under [Dangerous](#dangerous). `R` plays
     a waiting reward in any of them
   - Feed: `↑` `↓` previous/next clip, `←` pass, `→` keep, `L` love, `Space` play/pause
+  - Mix: `↓` `↑` (or `J` `K`) next/previous post, `←` `→` photos in a set,
+    `H` keep, `L` love, `X` pass, `Space` play/pause. In a story: `←` `→`,
+    `↑` keep, `L` love, `X` pass, `Space` pause, `Esc` close
   - `B`: mark a moment (Video deck, Feed, Rediscover, video preview)
   - Duel: `←` left wins, `→` right wins, `↓` new pair, `U` undo
   - Session, Beat, Red light, Dice: `Space` start/stop, `E` edge
@@ -191,6 +194,24 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
 
 - Vertical snap-scrolling clips. Tap to pause, double-tap to keep in place,
   `Pass` / `Keep` rate and move on. When a clip ends it loops or rolls on
+
+### Mix
+
+- Photos and clips together, as a feed of posts you scroll at your own pace:
+  the model and folder on top, the photo or clip, then Keep (heart), Love
+  (star) and Pass. Double-tap keeps; tapping Keep or Love again takes it back.
+  Pass folds the post away, with Undo
+- **Sets:** a photo post can carry the next few photos of the same folder, in
+  name order (how a shoot lands on disk). Swipe sideways through it; the dots
+  and `2/5` show where you are. Rating rates the photo showing
+- **Stories** on top: each model's newest files, unseen ones first with a
+  coloured ring. Tap through like any story (tap right/left, hold to pause,
+  swipe down to close), with Pass / Keep / Love at the bottom
+- Adjust: `More photos` / `Even` / `More clips`, sets on or off, the Stories
+  row on or off, Show, Order and clip volume
+- One clip plays at a time, the one in the middle of the screen, muted until
+  you tap its speaker. Posts far off screen let go of their media, so a long
+  scroll stays light on a phone
 
 ### Rediscover
 
