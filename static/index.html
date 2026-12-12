@@ -1184,6 +1184,73 @@
           </div>
         </section>
 
+        <!-- ============================== Mix =============================== -->
+        <!-- Photos and clips in one scrolling feed of posts (47-mix.js), with a
+             Stories row of each model's newest files (48-mixstories.js). -->
+        <section id="mixMode" class="mode-panel">
+          <div class="mix-layout">
+            <div class="stage-toolbar">
+              <span id="mixProgress" class="tool-note"></span>
+              <button id="mixTopButton" class="tool-button" aria-label="Back to top"><svg aria-hidden="true"><use href="#i-chevron" /></svg><span class="label">Top</span></button>
+              <button id="mixFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
+              <button id="mixDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+            </div>
+            <div id="mixScroller" class="mix-scroller">
+              <div id="mixStories" class="mix-stories" role="list" aria-label="Stories" hidden></div>
+              <div id="mixPosts" class="mix-posts"></div>
+              <p id="mixEnd" class="mix-end subtle" hidden></p>
+              <div id="mixSentinel" class="mix-sentinel" aria-hidden="true"></div>
+            </div>
+            <div id="mixStory" class="mix-story" role="dialog" aria-modal="true" aria-label="Story" hidden></div>
+
+            <aside id="mixDrawer" class="drawer control-panel" data-mode="mix" aria-hidden="true">
+              <header class="drawer-header">
+                <div class="drawer-title"><span class="drawer-kicker">Controls</span><h2>Mix</h2></div>
+                <button id="mixDrawerClose" class="icon-button" aria-label="Close controls"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+              </header>
+              <div class="drawer-body" data-panel="tune">
+                <p id="mixSummary" class="drawer-summary"></p>
+                <section class="cc-section" data-smart-order="mix" hidden>
+                  <h3>Order</h3>
+                  <div class="segmented" role="group" aria-label="Order" data-setting="mixOrder"><button type="button" class="segment" data-value="random">Shuffled</button><button type="button" class="segment" data-value="smart">Smart</button></div>
+                  <p class="subtle">Smart deals what you love, keep and watch through more often, and folders you keep from come up more. Loving a post brings a few like it a little further down.</p>
+                </section>
+                <section class="cc-section">
+                  <h3>Mix</h3>
+                  <div class="segmented" role="group" aria-label="Photos or clips" data-setting="mixBlend">
+                    <button type="button" class="segment" data-value="photos">More photos</button>
+                    <button type="button" class="segment" data-value="even">Even</button>
+                    <button type="button" class="segment" data-value="videos">More clips</button>
+                  </div>
+                  <button class="switch-row" role="switch" aria-checked="true" data-setting="mixCarousels"><span>Group photos from one set into a post you swipe through</span><i aria-hidden="true"></i></button>
+                  <button class="switch-row" role="switch" aria-checked="true" data-setting="mixStories"><span>Stories row: each model's newest files</span><i aria-hidden="true"></i></button>
+                </section>
+                <section class="cc-section">
+                  <h3>Show</h3>
+                  <div id="mixRatingFilter" class="segmented" role="group" aria-label="Which files to show">
+                    <button type="button" class="segment" data-rating-filter="all">All</button>
+                    <button type="button" class="segment" data-rating-filter="unrated">Unrated</button>
+                    <button type="button" class="segment" data-rating-filter="liked">Liked</button>
+                    <button type="button" class="segment" data-rating-filter="loved">Loved</button>
+                  </div>
+                </section>
+                <section class="cc-section">
+                  <h3>Sound</h3>
+                  <button class="sound-toggle" data-global-sound aria-pressed="false">Sound off</button>
+                  <label class="range-row"><span>Clip volume</span><strong data-value-for="mixVolume" data-format="pct"></strong><input type="range" min="0" max="1" step="0.01" data-setting="mixVolume" /></label>
+                  <p class="subtle">Clips start muted, like any feed. The speaker on a clip turns sound on for all of them.</p>
+                </section>
+                <p class="cc-keys">Double-tap to keep · ↑ ↓ or J K next post · ← → next photo in a set · Space play · L love · X pass</p>
+              </div>
+              <footer class="drawer-footer">
+                <button id="mixShuffleButton" class="primary-button"><svg aria-hidden="true"><use href="#i-shuffle" /></svg>Reshuffle</button>
+                <button id="mixResetSettingsButton" class="text-button"><svg aria-hidden="true"><use href="#i-reset" /></svg>Defaults</button>
+              </footer>
+            </aside>
+          </div>
+        </section>
+
+
         <!-- ============================== Duel ============================== -->
         <section id="duelMode" class="mode-panel">
           <div class="duel-layout">
@@ -2524,5 +2591,7 @@
     <script src="/js/44-storage.js?v=16" defer></script>
     <script src="/js/45-health.js?v=16" defer></script>
     <script src="/js/46-bottomnav.js?v=16" defer></script>
+    <script src="/js/47-mix.js?v=16" defer></script>
+    <script src="/js/48-mixstories.js?v=16" defer></script>
   </body>
 </html>

@@ -14,13 +14,13 @@ MODE_CARDS.push({ mode: "dangerous", name: "Swipe",
   icon: "M12 3l9 17H3zM12 9v5M12 17v1", stat: () => (state.canTrash ? "keep / delete" : "read-only drive") });
 const workspaceNames = { home: "Overview", duel: "Duel", rediscover: "Rediscover", swipe: "Photo deck", toktinder: "Video deck",
   escalation: "Escalation", session: "Session", gallery: "Gallery", ranked: "Collection",
-  mosaic: "Mosaic", feed: "Feed", dangerous: "Swipe", dgrid: "Grid", djunk: "Junk", dsimilar: "Look-alikes",
+  mosaic: "Mosaic", feed: "Feed", mix: "Mix", dangerous: "Swipe", dgrid: "Grid", djunk: "Junk", dsimilar: "Look-alikes",
   dfolders: "Folders", survivor: "Survivor", beat: "Beat", redlight: "Red light", dice: "Dice",
   ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights", downloads: "Downloads",
   bookmarks: "Bookmarks", storage: "Storage", health: "Library health" };
 // One grouping for the sidebar, the overview and the mode picker.
 const MODE_GROUPS = [
-  { label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "rediscover"] },
+  { label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "mix", "rediscover"] },
   // Everything that deletes lives here, red, away from the modes that only look.
   { label: "Dangerous", modes: ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
   { label: "Sit back", modes: ["escalation", "session", "beat", "redlight", "dice", "mosaic"] },
@@ -30,7 +30,7 @@ const MODE_GROUPS = [
 const MODE_TONES = { duel: "warm", rediscover: "violet", mosaic: "violet", escalation: "warm", session: "warm", dangerous: "danger",
   dgrid: "danger", djunk: "danger", dsimilar: "danger", dfolders: "danger", survivor: "danger",
   beat: "warm", redlight: "danger", dice: "violet", ladder: "warm", spotlight: "violet", highlights: "violet" };
-const workspaceEyebrows = { home: "Your library", duel: "Your library", rediscover: "Sort & rate", swipe: "Sort & rate", toktinder: "Sort & rate", feed: "Sort & rate",
+const workspaceEyebrows = { home: "Your library", duel: "Your library", rediscover: "Sort & rate", swipe: "Sort & rate", toktinder: "Sort & rate", feed: "Sort & rate", mix: "Sort & rate",
   dangerous: "Dangerous", dgrid: "Dangerous", djunk: "Dangerous", dsimilar: "Dangerous", dfolders: "Dangerous", survivor: "Dangerous", mosaic: "Sit back", escalation: "Sit back", session: "Sit back",
   beat: "Sit back", redlight: "Sit back", dice: "Sit back", ladder: "Your best", spotlight: "Your best", highlights: "Your best",
   gallery: "Your library", ranked: "Your library", downloads: "Your library",

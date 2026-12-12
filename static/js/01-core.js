@@ -95,6 +95,7 @@ const DRAWER_MODES = [
   "gallery",
   "mosaic",
   "feed",
+  "mix",
   "dangerous",
   "duel",
   "rediscover",
@@ -110,13 +111,13 @@ const DRAWER_MODES = [
   "dfolders",
   "survivor",
 ];
-const FOCUS_MODES = ["swipe", "toktinder", "escalation", "session", "mosaic", "feed", "dangerous", "dgrid", "djunk", "dsimilar", "dfolders", "survivor", "duel", "rediscover",
+const FOCUS_MODES = ["swipe", "toktinder", "escalation", "session", "mosaic", "feed", "mix", "dangerous", "dgrid", "djunk", "dsimilar", "dfolders", "survivor", "duel", "rediscover",
   "beat", "redlight", "dice", "ladder", "spotlight", "highlights"];
 // Spotlight picks a model (a top-level folder) and Survivor one folder,
 // instead of the folder tree.
 const FOLDER_MODES = DRAWER_MODES.filter((mode) => mode !== "spotlight" && mode !== "survivor");
 // Modes whose control center has an All / Unrated / Liked / Loved "Show" filter.
-const RATING_FILTER_MODES = ["swipe", "toktinder", "escalation", "session", "gallery", "mosaic", "feed", "duel", "rediscover",
+const RATING_FILTER_MODES = ["swipe", "toktinder", "escalation", "session", "gallery", "mosaic", "feed", "mix", "duel", "rediscover",
   "beat", "redlight", "dice", "ladder", "spotlight", "highlights"];
 // Tab-bar order, and what the number keys map to. Ranked sits with Gallery as
 // a browsing page: no drawer, no folder filter, no focus stage.
@@ -148,6 +149,7 @@ const ALL_MODES = [
   "dsimilar",
   "dfolders",
   "survivor",
+  "mix",
 ];
 
 document.addEventListener("DOMContentLoaded", () => {
