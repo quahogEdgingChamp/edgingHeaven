@@ -404,7 +404,7 @@ function renderModeLauncher() {
       const stat = document.createElement("span");
       stat.className = "launcher-stat";
       stat.textContent = card.stat();
-      button.append(key, name, blurb, stat);
+      button.append(cover(modeCover(card.mode)), key, name, blurb, stat);
       button.addEventListener("click", () => {
         setMode(card.mode);
         closeModeLauncher();

@@ -342,8 +342,8 @@ MANIFEST = {
     "short_name": "Heaven",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#0b131a",
-    "theme_color": "#0b131a",
+    "background_color": "#121213",
+    "theme_color": "#121213",
     "icons": [
         {
             "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%239fe7c8'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%230d2a24'/%3E%3C/svg%3E",

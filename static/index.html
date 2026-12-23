@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="modern">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b131a" />
+    <meta name="theme-color" content="#121213" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,9 +14,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23b7ecd3'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%23102e29'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=19" />
-    <!-- Preview of the modern look: add ?look=modern to the address. Nothing changes without it. -->
-    <script>const modernLook = new URLSearchParams(location.search).get("look") === "modern"; if (modernLook) document.write('<script src="/js/50-modern-css.js?v=1"><\/script>');</script>
+    <link rel="stylesheet" href="/styles.css?v=20" />
+    <script src="/js/00-font.js?v=20"></script>
   </head>
   <body data-mode="home">
     <!-- One sprite for every interface icon; buttons reference it with <use>. -->
@@ -270,26 +269,18 @@
         <!-- ============================== Overview ============================== -->
         <section id="homeMode" class="mode-panel active" aria-label="Overview">
           <div class="home-scroll">
-            <section class="home-hero">
-              <div class="hero-copy">
-                <span class="eyebrow" id="homeGreeting">Welcome back</span>
-                <h2 id="homeHeadline">Continue sorting.</h2>
-                <p id="homeSubline" class="hero-sub"></p>
-                <div class="hero-actions">
-                  <button id="continueButton" class="primary-button">Open photo deck</button>
-                  <button id="homeSettings" class="ghost-button">Browse gallery</button>
+            <section class="m-hero" id="homeHero">
+              <button type="button" class="m-hero-open" id="heroOpen" aria-label="Open this picture"><img class="m-cover" id="heroImage" alt="" /></button>
+              <div class="m-hero-copy">
+                <h2 id="heroTitle"></h2>
+                <p id="heroMeta"></p>
+                <div class="m-hero-actions">
+                  <button type="button" id="continueButton" class="primary-button">Continue</button>
+                  <button type="button" id="heroModel" class="m-round" aria-label="See this model"><svg aria-hidden="true"><use href="#i-folder" /></svg></button>
+                  <button type="button" id="heroNext" class="m-round" aria-label="Another picture"><svg aria-hidden="true"><use href="#i-shuffle" /></svg></button>
                 </div>
               </div>
-              <div class="hero-meter" id="homeMeter" aria-label="Rating progress">
-                <svg viewBox="0 0 120 120" aria-hidden="true">
-                  <circle class="meter-track" cx="60" cy="60" r="52" />
-                  <circle class="meter-fill" id="homeMeterFill" cx="60" cy="60" r="52" />
-                </svg>
-                <div class="meter-label"><strong id="homeMeterValue">0%</strong><span>rated</span></div>
-              </div>
             </section>
-            <div id="overviewStats" class="overview-stats" aria-label="Library overview"></div>
-            <div id="homeFavorites" class="home-favorites" hidden></div>
             <div id="homeModes" class="home-groups"></div>
           </div>
         </section>
@@ -2546,55 +2537,55 @@
       </div>
     </div>
 
-    <script src="/js/01-core.js?v=19" defer></script>
-    <script src="/js/02-decks.js?v=19" defer></script>
-    <script src="/js/03-shell.js?v=19" defer></script>
-    <script src="/js/04-escalation.js?v=19" defer></script>
-    <script src="/js/05-media.js?v=19" defer></script>
-    <script src="/js/05-player.js?v=19" defer></script>
-    <script src="/js/06-ratings.js?v=19" defer></script>
-    <script src="/js/07-session.js?v=19" defer></script>
-    <script src="/js/08-gallery.js?v=19" defer></script>
-    <script src="/js/09-controls.js?v=19" defer></script>
-    <script src="/js/10-collection.js?v=19" defer></script>
-    <script src="/js/11-mosaic.js?v=19" defer></script>
-    <script src="/js/12-feed.js?v=19" defer></script>
-    <script src="/js/13-settings.js?v=19" defer></script>
-    <script src="/js/14-picking.js?v=19" defer></script>
-    <script src="/js/15-folders.js?v=19" defer></script>
-    <script src="/js/16-workspace.js?v=19" defer></script>
-    <script src="/js/17-seen.js?v=19" defer></script>
-    <script src="/js/18-duel.js?v=19" defer></script>
-    <script src="/js/19-rediscover.js?v=19" defer></script>
-    <script src="/js/20-dangerous.js?v=19" defer></script>
-    <script src="/js/21-ui.js?v=19" defer></script>
-    <script src="/js/22-play.js?v=19" defer></script>
-    <script src="/js/23-toy.js?v=19" defer></script>
-    <script src="/js/24-privacy.js?v=19" defer></script>
-    <script src="/js/25-marks.js?v=19" defer></script>
-    <script src="/js/26-highlights.js?v=19" defer></script>
-    <script src="/js/27-ladder.js?v=19" defer></script>
-    <script src="/js/28-spotlight.js?v=19" defer></script>
-    <script src="/js/29-beat.js?v=19" defer></script>
-    <script src="/js/30-redlight.js?v=19" defer></script>
-    <script src="/js/31-dice.js?v=19" defer></script>
-    <script src="/js/32-models.js?v=19" defer></script>
-    <script src="/js/33-downloads.js?v=19" defer></script>
-    <script src="/js/34-bookmarks.js?v=19" defer></script>
-    <script src="/js/35-cleanup.js?v=19" defer></script>
-    <script src="/js/36-sortrate.js?v=19" defer></script>
-    <script src="/js/37-removemodel.js?v=19" defer></script>
-    <script src="/js/38-thrill.js?v=19" defer></script>
-    <script src="/js/39-survivor.js?v=19" defer></script>
-    <script src="/js/41-signals.js?v=19" defer></script>
-    <script src="/js/42-smart.js?v=19" defer></script>
-    <script src="/js/43-twitter.js?v=19" defer></script>
-    <script src="/js/44-storage.js?v=19" defer></script>
-    <script src="/js/45-health.js?v=19" defer></script>
-    <script src="/js/46-bottomnav.js?v=19" defer></script>
-    <script src="/js/47-mix.js?v=19" defer></script>
-    <script src="/js/48-mixstories.js?v=19" defer></script>
-    <script src="/js/49-stakes.js?v=19" defer></script>
-    <script>if (modernLook) document.write('<script src="/js/50-modern.js?v=1" defer><\/script>');</script>
+    <script src="/js/01-core.js?v=20" defer></script>
+    <script src="/js/02-decks.js?v=20" defer></script>
+    <script src="/js/03-shell.js?v=20" defer></script>
+    <script src="/js/04-escalation.js?v=20" defer></script>
+    <script src="/js/05-media.js?v=20" defer></script>
+    <script src="/js/05-player.js?v=20" defer></script>
+    <script src="/js/06-ratings.js?v=20" defer></script>
+    <script src="/js/07-session.js?v=20" defer></script>
+    <script src="/js/08-gallery.js?v=20" defer></script>
+    <script src="/js/09-controls.js?v=20" defer></script>
+    <script src="/js/10-collection.js?v=20" defer></script>
+    <script src="/js/11-mosaic.js?v=20" defer></script>
+    <script src="/js/12-feed.js?v=20" defer></script>
+    <script src="/js/13-settings.js?v=20" defer></script>
+    <script src="/js/14-picking.js?v=20" defer></script>
+    <script src="/js/15-folders.js?v=20" defer></script>
+    <script src="/js/16-workspace.js?v=20" defer></script>
+    <script src="/js/17-seen.js?v=20" defer></script>
+    <script src="/js/18-duel.js?v=20" defer></script>
+    <script src="/js/19-rediscover.js?v=20" defer></script>
+    <script src="/js/20-dangerous.js?v=20" defer></script>
+    <script src="/js/21-ui.js?v=20" defer></script>
+    <script src="/js/22-play.js?v=20" defer></script>
+    <script src="/js/23-toy.js?v=20" defer></script>
+    <script src="/js/24-privacy.js?v=20" defer></script>
+    <script src="/js/25-marks.js?v=20" defer></script>
+    <script src="/js/26-highlights.js?v=20" defer></script>
+    <script src="/js/27-ladder.js?v=20" defer></script>
+    <script src="/js/28-spotlight.js?v=20" defer></script>
+    <script src="/js/29-beat.js?v=20" defer></script>
+    <script src="/js/30-redlight.js?v=20" defer></script>
+    <script src="/js/31-dice.js?v=20" defer></script>
+    <script src="/js/32-models.js?v=20" defer></script>
+    <script src="/js/33-downloads.js?v=20" defer></script>
+    <script src="/js/34-bookmarks.js?v=20" defer></script>
+    <script src="/js/35-cleanup.js?v=20" defer></script>
+    <script src="/js/36-sortrate.js?v=20" defer></script>
+    <script src="/js/37-removemodel.js?v=20" defer></script>
+    <script src="/js/38-thrill.js?v=20" defer></script>
+    <script src="/js/39-survivor.js?v=20" defer></script>
+    <script src="/js/41-signals.js?v=20" defer></script>
+    <script src="/js/42-smart.js?v=20" defer></script>
+    <script src="/js/43-twitter.js?v=20" defer></script>
+    <script src="/js/44-storage.js?v=20" defer></script>
+    <script src="/js/45-health.js?v=20" defer></script>
+    <script src="/js/46-bottomnav.js?v=20" defer></script>
+    <script src="/js/47-mix.js?v=20" defer></script>
+    <script src="/js/48-mixstories.js?v=20" defer></script>
+    <script src="/js/49-stakes.js?v=20" defer></script>
+    <script src="/js/50-home.js?v=20" defer></script>
   </body>
 </html>

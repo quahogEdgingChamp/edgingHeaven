@@ -34,7 +34,7 @@ WATCH_NOISE = """() => {
   window.AudioContext = class extends Real { constructor(...a) { super(...a); window.noise.audio += 1; } };
   navigator.vibrate = () => { window.noise.buzz += 1; return true; };
   new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => {
-    if (n.nodeType === 1 && (n.matches('canvas') || n.querySelector('canvas'))) window.noise.canvas += 1;
+    if (n.nodeType === 1 && (n.matches('canvas:not(.m-glow)') || n.querySelector('canvas:not(.m-glow)'))) window.noise.canvas += 1;
   }))).observe(document, { childList: true, subtree: true });
 }"""
 QUIET_STATE = "() => window.noise"

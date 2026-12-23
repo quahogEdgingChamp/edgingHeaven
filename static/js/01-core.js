@@ -69,9 +69,9 @@ const state = {
 const controls = {};
 let settingsSaveTimer = null;
 const THEME_OPTIONS = [
-  { value: "dark", label: "Tidal", note: "Deep blue, mint", swatch: ["#0b131a", "#172631", "#9fe7c8"] },
-  { value: "velvet", label: "Velvet", note: "Warm black, rose", swatch: ["#110c11", "#221822", "#ff9ab6"] },
-  { value: "light", label: "Fern", note: "Soft green, light", swatch: ["#eef3f0", "#fbfdfc", "#1f5f4e"] },
+  { value: "dark", label: "Dark", note: "Neutral grey", swatch: ["#121213", "#252527", "#ebebed"] },
+  { value: "velvet", label: "Velvet", note: "Warm black, rose", swatch: ["#171214", "#2c2327", "#f7c4cf"] },
+  { value: "light", label: "Light", note: "White, neutral grey", swatch: ["#f7f7f8", "#ececee", "#19191b"] },
 ];
 const THEMES = new Set(THEME_OPTIONS.map((theme) => theme.value));
 

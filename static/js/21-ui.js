@@ -109,54 +109,8 @@ function setupPanelAccessibility() {
   });
 }
 
-// Overview uses metadata only, so opening the app never downloads a wall of media.
 function modeIcon(card) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${card.icon}"/></svg>`;
-}
-
-function renderOverview() {
-  const groups = el("homeModes");
-  groups.replaceChildren();
-  MODE_GROUPS.forEach(({ label, modes }) => {
-    const group = document.createElement("section");
-    group.className = "home-group";
-    const heading = document.createElement("h3");
-    heading.textContent = label;
-    const grid = document.createElement("div");
-    grid.className = "home-modes";
-    modes.forEach(mode => {
-      const card = MODE_CARDS.find(c => c.mode === mode);
-      const button = document.createElement("button");
-      button.className = "home-mode";
-      button.dataset.mode = mode;
-      if (MODE_TONES[mode]) button.dataset.tone = MODE_TONES[mode];
-      button.innerHTML = `<span class="mode-icon">${modeIcon(card)}</span><strong></strong><p></p><span class="mode-stat"></span><kbd>${modeKey(mode)}</kbd>`;
-      button.querySelector("strong").textContent = card.name;
-      button.querySelector("p").textContent = card.blurb;
-      button.addEventListener("click", () => setMode(mode));
-      grid.append(button);
-    });
-    group.append(heading, grid);
-    groups.append(group);
-  });
-  [["images", "Photos", "gallery"], ["videos", "Videos", "toktinder"], ["liked", "Kept", "ranked"], ["unrated", "Unrated", "swipe"]].forEach(([key, label, mode]) => {
-    const button = document.createElement("button");
-    button.className = "overview-stat";
-    button.dataset.count = key;
-    button.innerHTML = `${modeIcon(MODE_CARDS.find(c => c.mode === mode))}<div><strong>0</strong><span>${label}</span></div>`;
-    button.addEventListener("click", () => {
-      if (key === "unrated") {
-        setRatingFilter("swipe", "unrated");
-      }
-      setMode(mode);
-    });
-    el("overviewStats").append(button);
-  });
-}
-
-function greeting() {
-  const hour = new Date().getHours();
-  return hour < 5 ? "Late night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
 // Chips that open a lean-back mode with Show set to Liked.
@@ -189,32 +143,4 @@ function playFavorites(mode) {
   queueSettingsSave();
   setMode(mode);
   toast(`${workspaceNames[mode]} is showing only what you kept. Change it under Adjust → Show.`);
-}
-
-function syncOverview() {
-  const counts = state.library.counts || {};
-  const total = countOf("images") + countOf("videos");
-  const rated = countOf("liked") + Number(counts.disliked || 0);
-  document.querySelectorAll(".overview-stat").forEach(button => {
-    const key = button.dataset.count;
-    const value = key === "unrated" ? Math.max(0, total - rated) : countOf(key);
-    button.querySelector("strong").textContent = value.toLocaleString();
-  });
-  document.querySelectorAll(".home-mode").forEach(button => {
-    const card = MODE_CARDS.find(c => c.mode === button.dataset.mode);
-    button.querySelector(".mode-stat").textContent = card.stat();
-    button.classList.toggle("is-last", button.dataset.mode === state.settings.lastMode);
-  });
-  const last = MODE_CARDS.find(c => c.mode === state.settings.lastMode) || MODE_CARDS[0];
-  el("continueButton").replaceChildren(document.createTextNode(`Continue in ${last.name}`));
-  el("continueButton").insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><use href="#i-right"/></svg>');
-  el("homeGreeting").textContent = greeting();
-  const percent = total ? Math.round((rated / total) * 100) : 0;
-  el("homeHeadline").textContent = !total ? "Your library is empty." : rated === 0 ? "Nothing rated yet." : percent >= 100 ? "Everything is sorted." : "Continue sorting.";
-  el("homeSubline").textContent = total
-    ? `${total.toLocaleString()} files · ${countOf("liked").toLocaleString()} kept · ${Math.max(0, total - rated).toLocaleString()} still to rate`
-    : "Choose a folder in Settings to begin.";
-  el("homeMeterValue").textContent = `${percent}%`;
-  el("homeMeterFill").style.strokeDashoffset = String(326.7 * (1 - percent / 100));
-  renderFavoriteLaunchers(el("homeFavorites"), "Play your favorites");
 }

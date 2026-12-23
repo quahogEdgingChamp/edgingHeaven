@@ -118,6 +118,11 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
                 # Newer Chromium refuses to resize a window that is fullscreen.
                 page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
                 page.set_viewport_size({"width": width, "height": height})
+                # A sidebar entry shows its name, its icon or both, never nothing.
+                blank = page.evaluate("""() => [...document.querySelectorAll('.workspace-link')]
+                  .filter(n => n.getClientRects().length && ![...n.children].some(c => c.getClientRects().length))
+                  .map(n => n.dataset.mode)""")
+                assert not blank, (width, height, "blank sidebar entries", blank)
                 for mode in MODES:
                     page.evaluate("(m) => setMode(m)", mode)
                     page.wait_for_timeout(120)
@@ -289,7 +294,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
 
             # 10. Touch: phone layout, swipe gestures, sheet drag-to-close, preview swipes.
             mobile, touch = new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
-            touch.locator('.home-mode[data-mode="swipe"]').tap()
+            touch.locator('.m-tile[data-mode="swipe"]').tap()
             touch.wait_for_function("controls.swipeImage.complete && controls.swipeImage.naturalWidth > 0")
             cdp = mobile.new_cdp_session(touch)
 

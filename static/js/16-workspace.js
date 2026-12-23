@@ -64,7 +64,6 @@ function initWorkspace() {
   el("overviewButton").setAttribute("aria-label", "Overview");
   el("overviewButton").addEventListener("click", () => setMode("home"));
   el("workspaceHome").addEventListener("click", () => setMode("home"));
-  el("homeSettings").addEventListener("click", () => setMode("gallery"));
   el("continueButton").addEventListener("click", () => setMode(state.settings.lastMode || "swipe"));
 
   // Each mode's tools live in the top bar, so the stage gets that row back.
