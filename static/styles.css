@@ -3011,7 +3011,10 @@ html.modern .stage-meta, html.modern .dangerous-caption { text-shadow: 0 1px 10p
 /* Phone held sideways: a low, wide picture, with the words in its lower half. */
 @media (max-height: 500px) and (orientation: landscape) {
   html.modern { --hero-h: 88dvh; }
-  .m-hero-copy { padding-top: 70px; }
+  .m-hero-copy { padding-top: 120px; background: linear-gradient(to top, rgb(var(--wash)) 5%, rgb(var(--wash) / 0.9) 45%, rgb(var(--wash) / 0.72) 66%, rgb(var(--wash) / 0)); }
+  html.modern body[data-mode="home"] .topbar { top: 0; left: 0; right: 0; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+  html.modern:not(.m-scrolled) body[data-mode="home"] #modeMenuButton.mode-switch { padding: 4px 12px 4px 15px; background: var(--glass); backdrop-filter: blur(14px); color: #f4f4f5; }
+  html.modern.m-scrolled body[data-mode="home"] .topbar { background: color-mix(in srgb, var(--bg) 93%, transparent); backdrop-filter: blur(20px) saturate(1.4); }
   .m-hero h2 { font-size: 2rem; }
   .m-hero p { margin-top: 4px; }
   .m-hero-actions { margin-top: 12px; }
