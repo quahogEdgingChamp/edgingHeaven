@@ -26,6 +26,17 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
 - Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
 
+## Calm look "Dusk" · preview since 2026-12-23, opened with ?look=calm
+- Rejected the same day by the owner: a black, all-capitals, flat-colour look with a red page in Dangerous. Too harsh. Do not go back to pure black, pure white text, big condensed capitals or colour floods.
+- Direction: soft grey-green page, one sage accent, clay for deleting, straw for Love; Nunito in sentence case; plain rows instead of cards. Main reference: thin type, few elements, one tone.
+  https://endel.io/ · viewed 2026-12-23
+- Plain list rows instead of a wall of cards.
+  https://culturedcode.com/things/ · viewed 2026-12-23
+- Dark grey instead of pure black, and no strongly saturated colours, which strain the eyes in dark mode.
+  https://smashingmagazine.com/2025/04/inclusive-dark-mode-designing-accessible-dark-themes/ (2025-04-15) · checked 2026-12-23
+- Source is `design/calm.css`; `design/build-preview.py` packs it and the font into `static/js/50-calm.js`. Body text about 12:1 on the page (light theme 9:1), every token pair at least 4.5:1.
+- Do not animate opacity on `.mode-panel`: it makes a stacking context and the control sheets end up under their own backdrop.
+
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.
   bugzilla 1897707 (filed FF126) · checked 2026-12-12

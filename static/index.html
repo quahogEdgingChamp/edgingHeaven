@@ -15,6 +15,8 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23b7ecd3'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%23102e29'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/styles.css?v=19" />
+    <!-- Preview of the calm look: add ?look=calm to the address. Nothing changes without it. -->
+    <script>if (new URLSearchParams(location.search).get("look") === "calm") document.write('<script src="/js/50-calm.js?v=2"><\/script>');</script>
   </head>
   <body data-mode="home">
     <!-- One sprite for every interface icon; buttons reference it with <use>. -->
@@ -1280,7 +1282,7 @@
               </div>
             </div>
             <div class="duel-actions">
-              <button id="duelSkipButton" class="deck-button skip"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span>New pair</span><kbd>↓</kbd></button>
+              <button id="duelSkipButton" class="deck-button skip" aria-label="New pair"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span>New pair</span><kbd>↓</kbd></button>
             </div>
 
             <aside id="duelDrawer" class="drawer control-panel" data-mode="duel" aria-hidden="true">
@@ -1448,8 +1450,8 @@
             <div id="dangerousFrames" class="frame-strip" hidden></div>
             <div class="dangerous-actions">
               <button id="dangerousDelete" class="deck-button delete"><svg aria-hidden="true"><use href="#i-trash" /></svg><span>Delete</span><kbd>←</kbd></button>
-              <button id="dangerousSkip" class="deck-button skip"><svg aria-hidden="true"><use href="#i-down" /></svg><span>Skip</span><kbd>↓</kbd></button>
-              <button id="dangerousLove" class="deck-button love"><svg aria-hidden="true"><use href="#i-heart" /></svg><span>Love</span><kbd>↑</kbd></button>
+              <button id="dangerousSkip" class="deck-button skip" aria-label="Skip"><svg aria-hidden="true"><use href="#i-down" /></svg><span>Skip</span><kbd>↓</kbd></button>
+              <button id="dangerousLove" class="deck-button love" aria-label="Love"><svg aria-hidden="true"><use href="#i-heart" /></svg><span>Love</span><kbd>↑</kbd></button>
               <button id="dangerousKeep" class="deck-button keep"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Keep</span><kbd>→</kbd></button>
             </div>
             <p class="dangerous-footnote">Delete moves the original into local trash — Undo or Settings brings it back. <span id="dangerousSessionCount">0 kept · 0 deleted</span></p>
@@ -1541,7 +1543,7 @@
             </div>
             <div id="survivorActions" class="dangerous-actions survivor-actions" hidden>
               <button id="survivorBothGo" class="deck-button delete"><svg aria-hidden="true"><use href="#i-trash" /></svg><span>Both go</span><kbd>X</kbd></button>
-              <button id="survivorSkip" class="deck-button skip"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span>New pair</span><kbd>↓</kbd></button>
+              <button id="survivorSkip" class="deck-button skip" aria-label="New pair"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span>New pair</span><kbd>↓</kbd></button>
               <button id="survivorBothStay" class="deck-button keep"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Both stay</span><kbd>↑</kbd></button>
             </div>
             <div id="survivorDone" class="survivor-done" hidden>
