@@ -380,7 +380,7 @@ function cleanupTile(item, { marked, badges = [], note = "", onToggle, onOpen, o
   if (item.kind === "video") {
     const preview = document.createElement("span");
     preview.className = "video-placeholder";
-    preview.innerHTML = "<span>&#9654;&#xFE0E;</span><span></span>";
+    preview.innerHTML = "<span></span><span></span>";
     preview.lastChild.textContent = item.name || "";
     const thumb = document.createElement("img");
     thumb.className = "gallery-thumb";
