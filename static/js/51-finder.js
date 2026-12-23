@@ -128,7 +128,7 @@ function dropLayer(layer) {
 }
 
 function paintFinder() {
-  if (state.currentMode !== "home" || !state.libraryReady) return;
+  if (state.currentMode !== "home" || !state.libraryReady || state.locked) return;
   const [shape, count] = FINDER_SHAPES[finder.mode] || ["one", 1];
   let items = finderItems(finder.mode, count);
   if (shape === "two" && items.length === 1) items = [items[0], items[0]]; // Look-alikes
@@ -272,9 +272,11 @@ const enterGroup = (entry) => chooseFinder(finder.last[entry.group] || modesOf(e
 // Called by syncOverview (50-home.js) whenever the page or the library changes.
 function syncFinder() {
   restCovers();
-  if (state.currentMode !== "home") {
+  if (state.currentMode !== "home" || state.locked) {
     [...el("finderView").children].forEach(dropLayer);
     finder.view = null;
+    if (state.locked) return;
+    finder.away = true;
     if (state.libraryReady && !state.locked && finder.tinted !== state.currentMode && (FINDER_SHAPES[state.currentMode] || ["session"])[0] !== "two") tintPage(state.currentMode);
     finder.tinted = state.currentMode;
     return;
@@ -283,7 +285,10 @@ function syncFinder() {
   if (!state.libraryReady) return;
   const signature = `${librarySignature()}|${new Date().toDateString()}`;
   const last = ALL_MODES.includes(state.settings.lastMode) ? state.settings.lastMode : "swipe";
-  if (finder.mode !== last && !finder.view) chooseFinder(last);
+  // Coming from a mode, the strip stands on that mode.
+  const arrived = finder.away || !finder.mode;
+  finder.away = false;
+  if (arrived && finder.mode !== last) chooseFinder(last);
   else if (!finder.view || finder.signature !== signature) paintFinder();
   finder.signature = signature;
   syncFinderWords();
@@ -331,12 +336,42 @@ function setupFinder() {
   });
   window.addEventListener("resize", () => { if (state.currentMode === "home" && finder.mode) centreName(false); });
 
+  // Locked: no picture stays loaded behind the PIN pad. Unlocked: it comes back.
+  let locked = false;
+  new MutationObserver(() => {
+    if (locked === document.body.classList.contains("locked")) return;
+    locked = !locked;
+    syncFinder();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  document.addEventListener("visibilitychange", () => {
+    const clip = el("finderView").querySelector("video");
+    if (document.hidden) clip?.pause();
+    else if (!state.locked) clip?.play().catch(() => {});
+  });
+
   // The same five groups under the pages you browse.
   const nav = el("bottomNav");
   nav.replaceChildren(...groupButtons("f-group", (entry) => { setMode("home"); enterGroup(entry); }));
   const mark = () => nav.querySelectorAll(".f-group").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.group === groupOf(document.body.dataset.mode).group)));
   new MutationObserver(mark).observe(document.body, { attributes: true, attributeFilter: ["data-mode"] });
   mark();
+
+  // The sidebar: one group open at a time, the one you are in.
+  const links = el("workspaceLinks");
+  const open = (label) => MODE_GROUPS.forEach(({ label: name, modes }) => {
+    links.querySelector(`.f-fold[data-group="${name}"]`)?.setAttribute("aria-expanded", String(name === label));
+    modes.forEach((mode) => links.querySelector(`[data-mode="${mode}"]`)?.classList.toggle("is-open", name === label));
+  });
+  links.querySelectorAll(".nav-label").forEach((heading) => {
+    const fold = Object.assign(document.createElement("button"), { type: "button", className: "f-fold", innerHTML: '<span></span><svg aria-hidden="true"><use href="#i-chevron" /></svg>' });
+    fold.firstChild.textContent = heading.textContent;
+    fold.dataset.group = heading.textContent;
+    fold.addEventListener("click", () => open(fold.getAttribute("aria-expanded") === "true" ? "" : fold.dataset.group));
+    heading.replaceWith(fold);
+  });
+  const follow = () => { if (document.body.dataset.mode !== "home") open(groupOf(document.body.dataset.mode).group); };
+  new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ["data-mode"] });
+  follow();
 
   // A mode that waits for Start shows a picture, not a black page.
   FINDER_RUNS.forEach((mode) => {

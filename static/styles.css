@@ -3053,7 +3053,7 @@ html.modern.finder body {
   --accent-soft: oklch(0.36 calc(0.06 * var(--c)) var(--h)); --accent-ink: oklch(0.2 calc(0.05 * var(--c)) var(--h)); --keep: var(--accent);
   --glass: oklch(0.2 calc(0.03 * var(--c)) var(--h) / 0.78); --media-bg: oklch(0.13 calc(0.02 * var(--c)) var(--h));
 }
-html.modern.finder body[data-theme="velvet"] { --h: 5; --c: 0.9; }
+html.modern.finder body[data-theme="velvet"] { --h: 5; --c: 0.55; }
 html.modern.finder body[data-theme="light"] {
   --bg: oklch(0.975 calc(0.012 * var(--c)) var(--h)); --surface: oklch(0.995 calc(0.004 * var(--c)) var(--h));
   --surface-2: oklch(0.935 calc(0.02 * var(--c)) var(--h)); --surface-3: oklch(0.885 calc(0.03 * var(--c)) var(--h));
@@ -3091,7 +3091,7 @@ html.finder .home-scroll { display: none; }
 }
 .f-deck {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 132px 0 calc(6px + min(env(safe-area-inset-bottom), 12px)); text-align: center; pointer-events: none;
-  background: linear-gradient(to top, var(--bg) 0, var(--bg) 46%, color-mix(in oklch, var(--bg) 82%, transparent) 62%, color-mix(in oklch, var(--bg) 40%, transparent) 80%, transparent);
+  background: linear-gradient(to top, var(--bg) 0, var(--bg) 52%, color-mix(in srgb, var(--bg) 92%, transparent) 69%, color-mix(in srgb, var(--bg) 58%, transparent) 83%, transparent);
 }
 .f-deck > * { pointer-events: auto; }
 .f-say { max-width: 34ch; margin: 0 auto; padding: 0 20px; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; text-wrap: balance; pointer-events: none; }
@@ -3166,7 +3166,15 @@ html.finder .session-stage:not([data-phase="idle"], [data-phase="hold"]) .sessio
 html.finder .duel-vs { width: 38px; height: 38px; border: 0; background: var(--bg); color: var(--text); }
 html.finder .duel-empty { border: 0; }
 
+/* The sidebar opens one group at a time instead of listing all 28 modes. */
+html.finder .f-fold { display: flex; align-items: center; width: calc(100% - 8px); min-height: 40px; margin: 2px 4px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font-size: 0.9375rem; font-weight: 620; text-align: left; }
+html.finder .f-fold svg { width: 14px; height: 14px; margin-left: auto; color: var(--muted); transition: transform 160ms ease; }
+html.finder .f-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+html.finder .workspace-links .workspace-link:not(.is-open) { display: none; }
+
 /* ---- pages you browse ---- */
+html.finder #rankedOverview > .ranked-section:has(#rankedFolders) { order: -1; }
+html.finder #rankedOverview > :is(#rankedStats, #rankedPlay) { order: -2; }
 html.finder .segmented { background: none; border: 0; padding: 0; gap: 4px; }
 html.finder .segment { border-radius: var(--r-full); color: var(--muted); }
 html.finder .segment.active { background: var(--accent-soft); color: var(--text); }
@@ -3188,6 +3196,10 @@ html.finder :is(.storage-row, .settings-card, .bm-card, .dl-rows li) { backgroun
 html.finder .storage-rows { gap: 0; }
 html.finder .ranked-section-head h2, html.finder .panel h2 { font-size: 1.25rem; font-weight: 660; letter-spacing: -0.025em; }
 html.modern.finder :is(#swipeMode, #toktinderMode, #rediscoverMode, #dangerousMode, #gripMode, #fuseMode, #verdictMode, .mode-panel) .deck-button.deck-button.keep { background: var(--accent); color: var(--accent-ink); }
+/* On a picture the light theme's dark accent would vanish. */
+@media (max-width: 767px) {
+  html.modern.finder body[data-theme="light"] :is(#swipeMode, #toktinderMode, #rediscoverMode, #dangerousMode, #feedMode, #gripMode, #fuseMode, #verdictMode) .deck-button.deck-button.keep { background: oklch(0.93 calc(0.05 * var(--c)) var(--h)); color: oklch(0.2 0.02 var(--h)); }
+}
 
 @media (max-width: 767px) {
   html.finder .gallery-grid { grid-auto-rows: calc(var(--gallery-tile, 148px) * 1.3333); }
@@ -3256,18 +3268,20 @@ html.modern.finder :is(#swipeMode, #toktinderMode, #rediscoverMode, #dangerousMo
   html.finder body[data-mode="home"] .shell { padding: 0; gap: 0; }
   html.modern.finder body[data-mode="home"] .topbar { top: 6px; right: 12px; left: auto; }
   .f-groups { justify-content: center; gap: 14px; }
+  html.finder .f-fold { display: none; }
+  html.finder .workspace-links .workspace-link:not(.is-open) { display: flex; }
 }
 /* A phone held sideways: the same column, on the side of the right thumb. */
 @media (max-height: 500px) and (orientation: landscape) {
   html.finder body[data-mode="home"] .shell { padding: 0; gap: 0; }
   html.modern.finder body[data-mode="home"] .topbar { top: 0; left: 0; right: auto; background: none; }
   html.finder body[data-mode="home"] .topbar #modeMenuButton { display: none; }
-  .f-deck { inset: 0 0 0 auto; display: flex; flex-direction: column; justify-content: center; width: min(430px, 54%); padding: 8px 0; text-align: center; background: linear-gradient(to left, var(--bg) 84%, transparent); }
-  .f-view { left: 0; right: min(380px, 48%); }
+  .f-deck { inset: 0 0 0 auto; display: flex; flex-direction: column; justify-content: center; width: min(430px, 54%); padding: 8px 0; text-align: center; background: var(--bg); }
+  .f-view { left: 0; right: min(430px, 54%); }
   .f-next { right: min(430px, 54%); left: 0; width: auto; }
   .f-layer.f-layer { bottom: 0; }
   .f-layer[data-shape="two"] { grid-template: 1fr / 1fr 1fr; }
-  .f-who { left: 66px; max-width: 30%; }
+  .f-who { left: 76px; top: 8px; max-width: 28%; }
   .f-strip { order: 0; flex-direction: row; margin: 0; padding: 0 50%; overflow-x: auto; }
   .f-name { min-height: 48px; padding: 0 13px; font-size: 1.5rem; }
   .f-say { min-height: 0; padding: 0 20px; font-size: 0.875rem; }

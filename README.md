@@ -662,6 +662,17 @@ feature: `python3 tests/browser_health.py`.
 - Sound unlock is per browser session. On phones and some desktop browsers, autoplay with sound is blocked until you tap `Enable Sound`.
 - The app is local-first. Anyone who can reach the LAN URL can open the gallery, so only run it on trusted networks.
 
+## Preview: the viewfinder look
+
+Add `?look=finder` to the address. Nothing changes without it. The start screen
+is one picture that takes the shape of the chosen mode (halves for Duel, a wall
+for Gallery); a strip under the thumb picks the mode, one button starts it (timed
+modes start at once; Grip, Fuse and Verdict only open), and the five groups stay in
+view. **All modes** lists every name on one screen. The app takes the hue of the
+picture on screen; lightness is fixed, so contrast does not depend on the photo.
+Code: `static/js/51-finder.js` and the last section of `static/styles.css`.
+Checks: `python3 tests/browser_finder.py` (`FINDER_ENGINE=firefox` for Firefox).
+
 ## Design regression checks
 
 `tests/browser_design.py` drives the real app in Chromium using **only** the
