@@ -122,12 +122,13 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             issues = []
             for width, height in VIEWPORTS:
                 # Newer Chromium refuses to resize a window that is fullscreen.
-                page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
+                # Going fullscreen can be granted late, so leave it until the resize works.
                 for attempt in range(10):
                     try:
+                        page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
                         page.set_viewport_size({"width": width, "height": height})
                         break
-                    except Exception:  # the window is still leaving fullscreen
+                    except Exception:
                         if attempt == 9:
                             raise
                         page.wait_for_timeout(300)

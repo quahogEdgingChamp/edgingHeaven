@@ -129,6 +129,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-mixstories-") as tmp:
         page.route("**/media?*", route_media)
         page.route("**/api/rating", route_rating)
         page.route("**/api/broken", route_broken)
+        # These files exist only in this page, so the server cannot keep their covers.
+        page.route("**/api/thumb*", lambda r: r.fulfill(status=200, body="{}") if r.request.method == "POST" else r.continue_())
         cdp = context.new_cdp_session(page)
 
         def touch(points):
