@@ -26,6 +26,24 @@ from websockets.sync.server import serve as ws_serve  # noqa: E402
 passed = []
 
 
+# Counts what a delete must not do any more: start audio, buzz, or draw a
+# canvas over the page.
+WATCH_NOISE = """() => {
+  window.noise = { audio: 0, buzz: 0, canvas: 0 };
+  const Real = window.AudioContext;
+  window.AudioContext = class extends Real { constructor(...a) { super(...a); window.noise.audio += 1; } };
+  navigator.vibrate = () => { window.noise.buzz += 1; return true; };
+  new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => {
+    if (n.nodeType === 1 && (n.matches('canvas') || n.querySelector('canvas'))) window.noise.canvas += 1;
+  }))).observe(document, { childList: true, subtree: true });
+}"""
+QUIET_STATE = "() => window.noise"
+
+
+def quiet_delete(page):
+    return page.evaluate("() => !noise.audio && !noise.buzz && !noise.canvas")
+
+
 def check(label, condition, detail=""):
     if not condition:
         print("FAIL", label, detail)
@@ -103,6 +121,12 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         path = parse_qs(urlparse(route.request.url).query)["path"][0]
         route.fulfill(status=200, content_type="image/png", body=png(path))
 
+    # The stand-in keeps the server's catalog true, as the real trash does:
+    # the page polls every 5 s and would otherwise bring the files back.
+    def moved(path, back, stamp):
+        kept = [item for item in lib.catalog["images"] if item["path"] != path]
+        lib.catalog = {**lib.catalog, "images": kept + ([by_path[path]] if back else []), "updatedAt": stamp}
+
     def route_trash_many(route):
         body = json.loads(route.request.post_data)
         out = []
@@ -111,6 +135,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
             tokens[token] = path
             trashed.append(path)
             out.append({"path": path, "token": token})
+            moved(path, False, f"u{len(trashed)}")
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "trashed": out, "failed": [], "updatedAt": f"u{len(trashed)}"}))
 
     def route_trash(route):
@@ -118,7 +143,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         token = f"t{len(tokens)}"
         tokens[token] = body["path"]
         trashed.append(body["path"])
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "token": token, "path": body["path"], "updatedAt": "u"}))
+        moved(body["path"], False, f"u{len(trashed)}")
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "token": token, "path": body["path"], "updatedAt": f"u{len(trashed)}"}))
 
     def route_restore_many(route):
         body = json.loads(route.request.post_data)
@@ -126,20 +152,23 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         for token in body["tokens"]:
             path = tokens[token]
             restored.append(path)
+            moved(path, True, f"r{len(restored)}")
             items.append({**by_path[path], "kind": "image"})
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "items": items, "failed": [], "updatedAt": "r"}))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "items": items, "failed": [], "updatedAt": f"r{len(restored)}"}))
 
     def route_restore(route):
         body = json.loads(route.request.post_data)
         path = tokens[body["token"]]
         restored.append(path)
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "path": path, "item": {**by_path[path], "kind": "image"}, "updatedAt": "r"}))
+        moved(path, True, f"r{len(restored)}")
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "path": path, "item": {**by_path[path], "kind": "image"}, "updatedAt": f"r{len(restored)}"}))
 
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("BROWSER_EXECUTABLE") or None)
         context = browser.new_context(viewport={"width": 1280, "height": 860})
         page = context.new_page()
+        page.add_init_script(f"({WATCH_NOISE})()")
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.route("**/media?*", route_media)
@@ -171,11 +200,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.screenshot(path=str(SHOTS / "survivor-desktop.png"))
         pair = page.evaluate("() => survivor.pair.map(i => i.path)")
         page.click("#survivorLeft")
-        page.wait_for_selector(".burn-ghost", timeout=2000)
-        check("Loser burns on a pick", page.locator(".burn-ghost").count() == 1)
-        page.wait_for_timeout(280)
-        page.screenshot(path=str(SHOTS / "survivor-burn.png"))
         page.wait_for_function("() => !survivor.busy")
+        check("The loser just goes: nothing drawn, no sound", quiet_delete(page), page.evaluate(QUIET_STATE))
         check("Right side (loser) went to trash", trashed == [pair[1]], trashed)
         check("Winner has one win", page.evaluate(f"() => survivor.wins.get({json.dumps(pair[0])})") == 1)
         check("Arena shrank to 15", page.evaluate("() => survivor.arena.length") == 15)
@@ -306,80 +332,18 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.click('.workspace-link[data-mode="dangerous"]')
         check("Leaving the mode stopped the toy (quietAllModes)", 0 in toy_levels)
 
-        # ---- Swipe: burn, shred, plain ----
+        # ---- Swipe: a delete is silent and plain ----
         # An auto reward would (rightly) swallow the arrow keys below.
         page.evaluate("() => { state.settings.rewardEveryMb = 0; queueSettingsSave(); thrillSettingChanged('rewardEveryMb'); endReward(); }"); page.wait_for_timeout(400)
         page.wait_for_function("() => el('dangerousImage').complete && el('dangerousImage').naturalWidth")
+        before = len(trashed)
         page.keyboard.press("ArrowLeft")
-        page.wait_for_selector(".burn-ghost.is-burn", timeout=2000)
-        check("Swipe delete burns the card", page.locator(".burn-ghost.is-burn canvas").count() == 1)
-        page.wait_for_timeout(500)
-        burn = page.evaluate("""() => {
-          const ghost = document.querySelector('.burn-ghost.is-burn');
-          if (!ghost) return null;
-          const canvas = ghost.querySelector('canvas');
-          const box = ghost.getBoundingClientRect(), outer = canvas.getBoundingClientRect();
-          const scale = canvas.width / outer.width;
-          const x = Math.round((box.left - outer.left) * scale), y = Math.round((box.top - outer.top) * scale);
-          const w = Math.round(box.width * scale), h = Math.round(box.height * scale);
-          const data = canvas.getContext('2d').getImageData(x, y, w, h).data;
-          let gone = 0, fire = 0, picture = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] < 8) gone++;
-            else if (data[i] > 200 && data[i + 1] > 60 && data[i + 2] < 140) fire++;
-            else picture++;
-          }
-          const n = data.length / 4;
-          return { gone: gone / n, fire: fire / n, picture: picture / n };
-        }""")
-        check("Mid-burn: part burnt away, a glowing edge, part still there", burn and burn["gone"] > 0.03 and burn["fire"] > 0.003 and burn["picture"] > 0.2, burn)
-        page.screenshot(path=str(SHOTS / "swipe-burn.png"))
-        page.wait_for_function("() => !document.querySelector('.burn-ghost')", timeout=4000)
-        check("Burn cleans up after itself", True)
         page.wait_for_function("() => !dangerous.busy")
-        check("Card shows again after the next file comes", not page.evaluate("() => el('dangerousCard').classList.contains('is-burnt')"))
-        page.evaluate("() => { state.settings.thrillEffect = 'shred'; queueSettingsSave(); }"); page.wait_for_timeout(400)
-        page.wait_for_timeout(1300)
-        page.wait_for_function("() => el('dangerousImage').complete && el('dangerousImage').naturalWidth")
-        page.keyboard.press("ArrowLeft")
-        page.wait_for_selector(".burn-ghost.is-shred", timeout=2000)
-        check("Shred lays one canvas over the card", page.locator(".burn-ghost.is-shred canvas").count() == 1)
-        page.wait_for_timeout(150)
-        page.screenshot(path=str(SHOTS / "swipe-shred.png"))
-        page.wait_for_function("() => !dangerous.busy")
-        page.evaluate("() => { state.settings.thrillEffect = 'off'; queueSettingsSave(); }"); page.wait_for_timeout(400)
-        page.wait_for_timeout(1300)
-        page.keyboard.press("ArrowLeft")
-        page.wait_for_timeout(200)
-        check("Plain: no ghost", page.locator(".burn-ghost").count() == 0, page.evaluate("() => [...document.querySelectorAll('.burn-ghost')].map(g => g.className + ' ' + g.style.cssText)"))
-        page.evaluate("() => { state.settings.thrillEffect = 'burn'; queueSettingsSave(); }"); page.wait_for_timeout(400)
+        check("Swipe delete went to the trash", len(trashed) == before + 1)
+        check("…with nothing drawn over the card and no sound", quiet_delete(page), page.evaluate(QUIET_STATE))
+        check("No burn, shred or sound setting is left in any drawer", page.locator('[data-setting="thrillEffect"], [data-setting="thrillSound"]').count() == 0)
 
-        # ---- Sounds: rendered offline, every effect ----
-        levels = page.evaluate("""async () => {
-          const out = {};
-          for (const sound of ['effects']) for (const effect of ['burn', 'shred', 'off']) {
-            state.settings.thrillSound = sound;
-            const context = new OfflineAudioContext(1, 44100 * 2.5, 44100);
-            playDeleteSound(context, { effect, weight: 0.5, streak: 12, milestone: effect === 'burn' });
-            const data = (await context.startRendering()).getChannelData(0);
-            let peak = 0, sum = 0, bad = false;
-            for (const v of data) { if (!Number.isFinite(v)) bad = true; peak = Math.max(peak, Math.abs(v)); sum += v * v; }
-            out[sound + '/' + effect] = { peak, rms: Math.sqrt(sum / data.length), bad };
-          }
-          state.settings.thrillSound = 'effects';
-          return out;
-        }""")
-        print("     sound levels:", {k: round(v["peak"], 2) for k, v in levels.items()})
-        check("Every delete sound renders, audible and not clipping", all(not v.get("bad") and 0.05 < v["peak"] <= 1.0 for v in levels.values()), levels)
-        check("The moan is gone", page.evaluate("() => typeof moan") == "undefined")
-        page.evaluate("() => { state.settings.thrillSound = 'moan'; sanitizePlaySettings(); }")
-        check("A saved Moan setting falls back to Effects", page.evaluate("() => state.settings.thrillSound") == "effects")
-        page.evaluate("() => { state.settings.thrillSound = true; sanitizePlaySettings(); }")
-        check("Old on/off sound setting reads as Effects", page.evaluate("() => state.settings.thrillSound") == "effects")
-        page.evaluate("() => { state.settings.thrillSound = false; sanitizePlaySettings(); }")
-        check("Old off reads as Silent", page.evaluate("() => state.settings.thrillSound") == "off")
-
-        # ---- Grid: marked tiles burn on commit ----
+        # ---- Grid: marked tiles go on commit ----
         page.click('.workspace-link[data-mode="dgrid"]')
         page.wait_for_selector("#dgridGrid .sweep-tile")
         page.wait_for_function("() => [...document.querySelectorAll('#dgridGrid img')].slice(0, 3).every(i => i.complete && i.naturalWidth)")
@@ -387,9 +351,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         tiles.nth(0).click()
         tiles.nth(1).click()
         page.click("#dgridCommit")
-        page.wait_for_selector(".burn-ghost", timeout=2000)
-        check("Grid: each marked tile burns", page.locator(".burn-ghost").count() == 2)
         page.wait_for_function("() => !cleanup.busy")
+        check("Grid: marked tiles just go, no effect, no sound", quiet_delete(page), page.evaluate(QUIET_STATE))
 
         # ---- settings: shared across drawers, saved on the server ----
         page.click("#dgridDrawerToggle")
@@ -401,13 +364,6 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.evaluate("() => syncPrivacyCards()")
         check("…and Settings → Streaks shows it on", page.get_attribute('#streaksCard [data-setting="showStreaks"]', "aria-checked") == "true")
         check("Best streak is saved", lib.state["settings"].get("thrillBestStreak", 0) >= 2, lib.state["settings"].get("thrillBestStreak"))
-        check("Sound choice is Effects or Silent", page.locator('#dgridDrawer [data-setting="thrillSound"] .segment').count() == 2)
-        page.click('#dgridDrawer [data-setting="thrillSound"] [data-value="off"]')
-        page.wait_for_timeout(1500)
-        check("…saved on the server", lib.state["settings"].get("thrillSound") == "off", lib.state["settings"].get("thrillSound"))
-        page.locator('#dgridDrawer [data-setting="thrillSound"]').scroll_into_view_if_needed()
-        page.screenshot(path=str(SHOTS / "drawer-feedback.png"))
-        page.click('#dgridDrawer [data-setting="thrillSound"] [data-value="effects"]')
         page.keyboard.press("Escape")
 
         # ---- phone ----

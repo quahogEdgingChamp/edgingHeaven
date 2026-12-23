@@ -145,7 +145,6 @@ function buildGalleryTile(item, index) {
     const preview = document.createElement("span");
     preview.className = "video-placeholder";
     const play = document.createElement("span");
-    play.textContent = "▶";
     const label = document.createElement("span");
     label.textContent = item.name;
     preview.append(play, label);

@@ -229,7 +229,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-features-") as tmp:
         page.wait_for_function("beat.beatCount > 6", timeout=10000)
         swapped = page.evaluate("beat.stage.recent.length")
         check("Beat schedules clicks and swaps on the beat", swapped >= 2, swapped)
-        check("Beat compact HUD shows the tempo", "bpm" in page.inner_text("#beatCue"))
+        check("Beat compact HUD shows the tempo", "bpm" in page.text_content("#beatCue"))
         page.keyboard.press("e")
         page.wait_for_timeout(200)
         state = page.evaluate("({phase: beatPhase().kind, frozen: el('beatStage').dataset.frozen, hud: el('beatStage').dataset.hud})")
@@ -250,7 +250,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-features-") as tmp:
         check("green follows red", page.evaluate("!redlight.stage.frozen"))
         page.evaluate("() => { state.settings.redlightEnding = 'deny'; redlight.clock.elapsed = state.settings.redlightMinutes * 60000; redlight.phaseSeconds = 0; }")
         page.wait_for_function("redlight.phase === 'deny'", timeout=5000)
-        check("time up ends in the chosen ending", page.inner_text("#redlightCue") == "Denied")
+        check("time up ends in the chosen ending", page.text_content("#redlightCue") == "Denied")
         page.evaluate("() => stopRedlight()")
 
         # ---- Dice: cards change the rules

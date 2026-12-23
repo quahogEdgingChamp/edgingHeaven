@@ -251,5 +251,5 @@ async function loveCurrentPlayItem(mode) {
 }
 
 function playStageFor(mode) {
-  return { highlights, ladder, spotlight, beat, redlight, dice }[mode]?.stage || null;
+  return ({ highlights, ladder, spotlight, beat, redlight, dice }[mode] || stakes[mode])?.stage || null;
 }

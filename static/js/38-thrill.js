@@ -4,9 +4,8 @@
    Cleaning is a hundred small decisions with nothing back but a byte count.
    This is what comes back, the same in every Dangerous mode:
 
-   - Feedback: a deleted file burns (or shreds) where it was, with a sound and
-     a buzz, and (with streaks on) deletes in quick succession build a
-     purge streak. How it looks and sounds is in 40-thrill-fx.js.
+   - Streaks (off unless turned on): deletes in quick succession build a
+     purge streak.
    - Rewards: every so much freed earns a short clip of what you Loved (your
      marked moments first). It plays over the mode, then you go on cleaning.
    - Toy: each delete pushes the toy up a step and each keep brings it down
@@ -14,12 +13,13 @@
 
    Every mode reports its deletes and keeps through cleanupCount(), which
    calls thrillCount() here. Nothing in this file deletes or keeps anything.
+
+   A file that goes to the trash just goes: no burn, no sound, no buzz. (Those
+   were here until December 2026; the owner asked for them to be removed.)
    ========================================================================== */
 
 const DANGEROUS_MODES = ["dangerous", "dgrid", "djunk", "dsimilar", "dfolders", "survivor"];
 const THRILL_DEFAULTS = {
-  thrillEffect: "burn",
-  thrillSound: "effects",
   rewardEveryMb: 500,
   rewardSeconds: 30,
   rewardAuto: true,
@@ -34,8 +34,6 @@ const THRILL_KEYS = Object.keys(THRILL_DEFAULTS);
 Object.assign(MODE_DEFAULTS, THRILL_DEFAULTS, { thrillBestStreak: 0, showStreaks: false });
 Object.assign(PLAY_SETTING_RANGES, { toyCleanupStep: [0.05, 0.25] });
 Object.assign(PLAY_SETTING_CHOICES, {
-  thrillEffect: ["burn", "shred", "off"],
-  thrillSound: ["effects", "off"],
   rewardEveryMb: [0, 250, 500, 1000, 2000],
   rewardSeconds: [15, 30, 60],
   toyCleanup: ["off", "delete", "keep"],
@@ -55,7 +53,6 @@ const STREAK_WINDOW = { dangerous: 5000, survivor: 6000 };
 const STREAK_PAGE_WINDOW = 25000;
 const STREAK_MILESTONES = [5, 10, 25, 50, 100, 250, 500];
 const HURRY_MS = 3000;
-const BURN_LIMIT = 24;
 
 /* ---- the shared controls, in every Dangerous control center ---- */
 
@@ -69,10 +66,8 @@ const THRILL_SECTION = `
     <p class="subtle" data-thrill-reward></p>
   </section>
   <section class="cc-section">
-    <h3>Feedback</h3>
-    <div class="segmented" role="group" aria-label="What a delete looks like" data-setting="thrillEffect"><button type="button" class="segment" data-value="burn">Burn</button><button type="button" class="segment" data-value="shred">Shred</button><button type="button" class="segment" data-value="off">Plain</button></div>
-    <div class="segmented" role="group" aria-label="What a delete sounds like" data-setting="thrillSound"><button type="button" class="segment" data-value="effects">Effects</button><button type="button" class="segment" data-value="off">Silent</button></div>
-    <button class="switch-row" role="switch" aria-checked="false" data-setting="showStreaks"><span>Streaks</span><i aria-hidden="true"></i></button>
+    <h3>Streaks</h3>
+    <button class="switch-row" role="switch" aria-checked="false" data-setting="showStreaks"><span>Count deletes close together</span><i aria-hidden="true"></i></button>
     <p class="subtle" data-thrill-streak></p>
   </section>
   <section class="cc-section">
@@ -117,11 +112,6 @@ function thrillSettingChanged(key) {
     armHurry();
     applyThrillToy();
   }
-  // Hear (and see nothing of) what was just picked.
-  if (key === "thrillSound" || key === "thrillEffect") {
-    const context = thrillAudio();
-    if (context) playDeleteSound(context, { effect: state.settings.thrillEffect, weight: 0.3, streak: thrill.streak, milestone: false });
-  }
   syncThrillNotes();
   renderCleanupMeters();
 }
@@ -155,12 +145,9 @@ function thrillCount(action, bytes, count) {
   if (action === "delete") {
     const milestone = state.settings.showStreaks ? growStreak(now, count) : undefined;
     showCombo(milestone);
-    deleteSound(count, milestone);
-    buzz(milestone ? [30, 40, 30] : 18);
   } else if (action === "keep") {
     // A keep is a decision too: it keeps the streak alive without adding to it.
     if (thrill.streak) thrill.lastAt = now;
-    keepSound();
   } else if (action === "restore") {
     thrill.streak = Math.max(0, thrill.streak - count);
   }
@@ -171,9 +158,8 @@ function thrillCount(action, bytes, count) {
 
 /* ---- the purge streak ---- */
 
-// Only with streaks on: off, thrill.streak stays 0, so there is no combo, no
-// milestone and the delete sound keeps one pitch. The milestone just passed,
-// if any.
+// Only with streaks on: off, thrill.streak stays 0, so there is no combo and
+// no milestone. Returns the milestone just passed, if any.
 function growStreak(now, count) {
   const gap = STREAK_WINDOW[state.currentMode] || STREAK_PAGE_WINDOW;
   const before = now - thrill.lastAt <= gap ? thrill.streak : 0;
@@ -214,85 +200,6 @@ function showCombo(milestone) {
   node.classList.add("is-pop");
   window.clearTimeout(thrill.comboTimer);
   thrill.comboTimer = window.setTimeout(() => (node.hidden = true), milestone ? 2200 : 1400);
-}
-
-/* ---- burn and shred ---- */
-
-// The media an element is showing right now: a playing clip, else a loaded
-// picture or still. Null when there is nothing on screen to copy.
-function visibleMedia(node) {
-  const shown = (media) => !media.hidden && media.offsetWidth && getComputedStyle(media).visibility !== "hidden";
-  const video = [...node.querySelectorAll("video")].find((v) => shown(v) && v.readyState >= 2 && v.videoWidth);
-  if (video) return video;
-  return [...node.querySelectorAll("img")].find((img) => shown(img) && img.complete && img.naturalWidth && getComputedStyle(img).opacity !== "0") || null;
-}
-
-// The picture as it sits on screen, on a canvas, and where on screen it is:
-// a contained picture leaves bars around it, and those should not burn.
-function snapshotMedia(media, rect) {
-  const sourceW = media.videoWidth || media.naturalWidth;
-  const sourceH = media.videoHeight || media.naturalHeight;
-  const cover = getComputedStyle(media).objectFit === "cover";
-  const fit = (cover ? Math.max : Math.min)(rect.width / sourceW, rect.height / sourceH);
-  const width = Math.min(rect.width, sourceW * fit), height = Math.min(rect.height, sourceH * fit);
-  const shown = { left: rect.left + (rect.width - width) / 2, top: rect.top + (rect.height - height) / 2, width, height };
-  shown.right = shown.left + width;
-  shown.bottom = shown.top + height;
-  const scale = Math.min(1, 720 / Math.max(width, height)) * Math.min(2, window.devicePixelRatio || 1);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  const drawW = sourceW * fit * scale, drawH = sourceH * fit * scale;
-  try {
-    canvas.getContext("2d").drawImage(media, (canvas.width - drawW) / 2, (canvas.height - drawH) / 2, drawW, drawH);
-  } catch {
-    return null;
-  }
-  return { canvas, rect: shown };
-}
-
-// Lays a copy of each element's picture over it and burns or shreds the
-// copy away (40-thrill-fx.js). The real element is left alone: its mode
-// re-renders it.
-function thrillBurn(nodes) {
-  const effect = state.settings.thrillEffect || "burn";
-  // Reduced motion: the file just goes, as it always did.
-  if (effect === "off" || REDUCED_MOTION.matches) return;
-  nodes.filter(Boolean).slice(0, BURN_LIMIT).forEach((node) => {
-    const media = visibleMedia(node);
-    const rect = (media || node).getBoundingClientRect();
-    if (!media || rect.width < 8 || rect.height < 8 || rect.bottom < 0 || rect.top > window.innerHeight) return;
-    const shot = snapshotMedia(media, rect);
-    if (!shot || shot.rect.width < 8 || shot.rect.height < 8) return;
-    const small = shot.rect.width < 200;
-    runFx(effect === "shred" ? shredEffect(shot.canvas, shot.rect, small) : burnEffect(shot.canvas, shot.rect, small));
-  });
-}
-
-/* ---- sounds and buzzes ---- */
-
-function buzz(pattern) {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    /* optional */
-  }
-}
-
-function thrillAudio() {
-  return state.settings.thrillSound === "off" ? null : audioContext();
-}
-
-// Heavier when a whole page or folder goes at once.
-function deleteSound(count, milestone) {
-  const context = thrillAudio();
-  if (!context) return;
-  playDeleteSound(context, { effect: state.settings.thrillEffect, weight: Math.min(1, (count - 1) / 6), streak: thrill.streak, milestone });
-}
-
-function keepSound() {
-  const context = thrillAudio();
-  if (context) keepChime(context);
 }
 
 /* ---- toy ---- */
@@ -364,15 +271,10 @@ function checkRewards() {
   if (earned <= thrill.rewardsGiven) return;
   thrill.banked += earned - thrill.rewardsGiven;
   thrill.rewardsGiven = earned;
-  const context = thrillAudio();
-  if (context) {
-    chime(context, [392, 523.25, 659.25, 783.99, 1046.5, 1318.5], context.currentTime + 0.18, 0.065, 0.14);
-  }
-  buzz([60, 40, 60, 40, 120]);
   syncRewardReady();
   if (state.settings.rewardAuto !== false) {
     window.clearTimeout(thrill.autoTimer);
-    // After the burn, so the reward does not cut it off.
+    // A beat later, so the next file is on screen before the reward covers it.
     thrill.autoTimer = window.setTimeout(() => playReward(true), 900);
   }
 }

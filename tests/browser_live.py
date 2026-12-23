@@ -48,7 +48,7 @@ def check(label, condition, detail=""):
     passed.append(label)
 
 
-with tempfile.TemporaryDirectory(prefix="heaven-live-") as tmp:
+with tempfile.TemporaryDirectory(prefix="heaven-live-", ignore_cleanup_errors=True) as tmp:
     tmp = Path(tmp)
     folders = sorted(path for path in args.media_dir.iterdir() if path.is_dir())
     library_dir = tmp / "library"
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-live-") as tmp:
 
         # ---- Dangerous is red wherever you can enter it
         red = page.evaluate("""() => {
-          const danger = getComputedStyle(document.body).getPropertyValue('--danger').trim();
+          const danger = getComputedStyle(document.body).getPropertyValue('--g-danger').trim();
           const link = getComputedStyle(document.querySelector('.workspace-link[data-mode="dangerous"]')).color;
           const probe = document.createElement('i'); probe.style.color = danger; document.body.append(probe);
           const want = getComputedStyle(probe).color; probe.remove();

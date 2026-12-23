@@ -4,9 +4,11 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-five modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+- Twenty-eight modes, grouped the same way in the sidebar, the overview and the phone mode picker:
   - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Mix`, `Rediscover`
-  - **Dangerous** (they delete files, red everywhere): `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders`
+  - **Dangerous** (red everywhere): `Grip`, `Fuse` and `Verdict` to play with one
+    file at stake; `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders` to
+    clean up
   - **Sit back:** `Escalation` (which now includes the old Stream mode), `Session`,
     `Beat`, `Red light`, `Dice`, `Mosaic`
   - **Your best:** `Ladder`, `Spotlight`, `Highlights`
@@ -71,8 +73,11 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Gallery video tiles show a still frame. There is no ffmpeg on the server, so
   the browser grabs one frame (two at a time, only for tiles on screen) and the
   server keeps it; every later visit, on any device, just loads a small JPEG
-- Three themes: `Tidal` (deep blue, mint — default), `Velvet` (warm black,
-  rose), `Fern` (light). Media stages stay dark in all of them
+- Three themes: `After hours` (black and warm white — default), `Red room`
+  (everything in darkroom red, easiest on the eyes at night), `Daylight` (ink on
+  paper). Media stages stay dark in all of them. Each group of modes has one
+  flat colour, on its overview band, in the sidebar and on the page itself; in
+  the Dangerous modes the whole page turns red
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
   unreadable files skipped automatically, loading states with Retry/Skip
 - One video player for every mode (`static/js/05-player.js`): a dropped
@@ -469,11 +474,34 @@ have its database open. Bookmarks (`bookmarks.json`) and their preview pictures 
 ### Dangerous
 
 Its own section in the sidebar, red everywhere (sidebar, mode picker, overview,
-title), so a mode that deletes is never mistaken for one that only looks. All
-five have **Focus** (`F`, real fullscreen where the browser allows it; a phone
+title), so a mode that deletes is never mistaken for one that only looks. All of
+them have **Focus** (`F`, real fullscreen where the browser allows it; a phone
 held sideways goes full screen by itself), and their tools never fade there. Every
 mode here moves the **original file** into `<media folder>/.heaven-trash/<token>/media`
 and has Undo; nothing is erased until you empty the trash.
+
+**One file at stake: Grip, Fuse, Verdict.** Made to be played, not to clear out
+files. You see the file before anything starts (`Another` deals a new one, `Risk
+it` starts), and a round can cost at most that file.
+
+| Mode | The round | Keys |
+|---|---|---|
+| **Grip** | Hold anywhere on the picture to play; it climbs while you hold. Let go to rest, but rest runs out (the first 2 seconds of each are free). Hold for 4 minutes in total and it stays | `Space` hold |
+| **Fuse** | Light a fuse of hidden length. Tap out to bank the time and rest; burn through and it is gone. While the bar is white it cannot blow, red means it can. Each next fuse is a tenth shorter. Bank 4 minutes and it stays | `Space` light, tap out |
+| **Verdict** | A 10-minute session with others from the same model in between. Every edge (after 30 seconds of play) adds to the odds that it stays, 95% at most. At the end, hold for 3 seconds to find out | `Space` edge, hold for the verdict |
+
+`Enter` starts, `→` deals another file, `L` loves it, `U` undoes a loss. Under
+**Adjust**: three presets each, every length and odd, **what is at stake** (files you
+have not kept yet, Liked, or Loved; by default never something you kept) and what
+losing does (**Lose it**: trash, with Undo; **Only a bluff**: nothing is ever
+deleted). Grip and the verdict can be tapped instead of held.
+
+The numbers on screen are the real ones. Stop, leaving, locking, an open sheet, a
+clip that will not load or a touch the browser takes away never cost the file:
+time stands still, and the toy is off. A saved file counts as kept in the other
+Dangerous modes. Losing makes no sound and shows no effect.
+
+**Cleaning up.**
 
 | Mode | What you decide | Keys |
 |---|---|---|
@@ -508,7 +536,7 @@ and has Undo; nothing is erased until you empty the trash.
   wins, from two up, no tie) gets a crown. Its run lives in the page: leaving and
   coming back resumes it, and changing folder, Media or the target starts over
 - **The payoff** (the same three sections in every Dangerous control center,
-  shared by all six modes; `static/js/38-thrill.js`, looks and sounds in `40-thrill-fx.js`):
+  shared by all six modes; `static/js/38-thrill.js`):
   - **Rewards**: every 250 MB / 500 MB (default) / 1 GB / 2 GB freed this visit
     earns a 15 s / 30 s / 1 min clip of your Loved files: marked moments first,
     then Loved clips from a random point, then Loved photos (liked ones if
@@ -518,14 +546,10 @@ and has Undo; nothing is erased until you empty the trash.
     twice; changing the rate counts from that moment. With **Play a reward as
     soon as it is earned** off, or when several are earned at once, a **Reward**
     button waits in the tool bar (`R`). During Blitz it waits for the end
-  - **Feedback**: a deleted file **burns** (a ragged burn line with flames,
-    char and embers) or **shreds** (torn strips that fall away), or goes plain,
-    where it was. With **Streaks** on (off by default; here or Settings →
-    Streaks), deletes close together build a **purge streak** (×N on screen,
-    bigger at 5, 10, 25, …; a keep keeps it alive, Undo takes it down). Sound:
-    **Effects** (whoosh and crackle, or a shredder) or **Silent**;
-    picking one plays a sample. Phones also buzz. The best streak is saved.
-    Reduced motion skips the effects
+  - **Streaks** (off by default; here or Settings → Streaks): deletes close
+    together build a **purge streak** (×N on screen, bigger at 5, 10, 25, …; a
+    keep keeps it alive, Undo takes it down). The best streak is saved
+  - A file that goes to the trash just goes: no burn, sound or buzz
   - **Toy** (Intiface, see Settings): `Deletes` pushes the toy up one step per file
     and each keep brings it down; `Keeps` the other way round; `Off` leaves it.
     Step 5–25%. **Toy stops if you wait more than 3 s** makes it stop between
@@ -582,10 +606,14 @@ and the same Grid page against a server without the batch endpoints:
 `python3 tests/browser_cleanup.py`.
 
 `tests/browser_thrill.py` checks Survivor (pairing, picks, both stay / both go,
-undo, the end, keep and Love, cut again), rewards, the streak, burn and shred,
-and the toy against a mock Intiface server. It needs no media: a fake catalog,
+undo, the end, keep and Love, cut again), rewards, the streak, that a delete is
+silent and draws nothing, and the toy against a mock Intiface server. It needs no media: a fake catalog,
 flat-colour pictures made by the test, and every trash/restore answered by the
 test itself: `python3 tests/browser_thrill.py` (needs Playwright and `websockets`).
+
+`tests/browser_stakes.py` plays Grip, Fuse and Verdict on a temporary copy of
+three test-library folders: won, lost, undone, bluffed, refused by the server, and
+above all what must not cost a file: `python3 tests/browser_stakes.py`.
 
 `tests/browser_live.py` checks using a download while it runs (files arriving
 without reshuffling, Arriving, Sort in Dangerous, Keep without rating, Drive full
@@ -647,6 +675,7 @@ drag-to-close sheets, preview swipes and the landscape-phone layout.
 
 ```bash
 python3 tests/browser_design.py
+# faster, in parallel: --part 1/3, --part 2/3, --part 3/3 (part 1 has the non-layout checks)
 ```
 
 `BROWSER_EXECUTABLE` can point to an existing Chromium binary. Optional

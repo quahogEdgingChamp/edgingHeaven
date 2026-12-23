@@ -23,14 +23,16 @@ from server import AppServer, MediaLibrary, RequestHandler  # noqa: E402
 parser = argparse.ArgumentParser()
 parser.add_argument("--media-dir", type=Path, default=None, help="a test library; default: build one (tests/synthetic_library.py)")
 parser.add_argument("--shots", type=Path, default=None, help="save screenshots (media hidden) here")
+parser.add_argument("--part", default="1/1", help="run a share of the layout sizes, e.g. 2/4; the other checks run in part 1 only")
 args = parser.parse_args()
+PART, PARTS = (int(n) for n in args.part.split("/"))
 # Only a marked test library is accepted, never the real one.
 args.media_dir = synthetic_library.ensure(args.media_dir)
 
 MODES = ["home", "swipe", "toktinder", "feed", "rediscover", "duel", "escalation", "mosaic", "session", "gallery", "ranked", "dangerous",
          "beat", "redlight", "dice", "ladder", "spotlight", "highlights", "downloads", "bookmarks", "storage", "health",
-         "dgrid", "djunk", "dsimilar", "dfolders"]
-VIEWPORTS = [(1440, 900), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)]
+         "dgrid", "djunk", "dsimilar", "dfolders", "grip", "fuse", "verdict"]
+VIEWPORTS = [(1440, 900), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)][PART - 1::PARTS]
 HIDE_MEDIA = "img, video { opacity: 0 !important; }"
 
 # Buttons that must be reachable, and must not sit on a clip's own controls.
@@ -113,6 +115,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             # no buttons on top of video controls, hidden modes hold no media.
             issues = []
             for width, height in VIEWPORTS:
+                # Newer Chromium refuses to resize a window that is fullscreen.
+                page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
                 page.set_viewport_size({"width": width, "height": height})
                 for mode in MODES:
                     page.evaluate("(m) => setMode(m)", mode)
@@ -130,7 +134,12 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
                             page.evaluate("setFocusMode(false)")
             assert not issues, issues
             passed.append(f"{len(VIEWPORTS) * len(MODES)} mode/viewport layouts (normal + focus)")
+            if PART > 1:
+                assert not errors, errors
+                print(f"part {args.part}: " + passed[-1])
+                raise SystemExit(0)
 
+            page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
             page.set_viewport_size({"width": 1440, "height": 900})
             page.evaluate("setMode('home')")
             audit(page, "overview dark")

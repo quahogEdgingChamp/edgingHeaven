@@ -142,7 +142,7 @@ function bindModelPage() {
 
 /* ---- session history ---- */
 
-const SESSION_MODE_NAMES = { session: "Session", beat: "Beat", redlight: "Red light", dice: "Dice", escalation: "Escalation", ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights" };
+const SESSION_MODE_NAMES = { session: "Session", beat: "Beat", redlight: "Red light", dice: "Dice", escalation: "Escalation", ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights", grip: "Grip", fuse: "Fuse", verdict: "Verdict" };
 
 async function loadSessionHistory() {
   if (!state.features.has("sessions")) return [];
