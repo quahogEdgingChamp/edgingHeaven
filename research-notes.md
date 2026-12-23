@@ -37,6 +37,28 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Text on the big photo, measured on the pixels of 21 photos in 3 themes: at least 5.9:1.
 - Do not animate opacity on `.mode-panel`: it makes a stacking context and the control sheets end up under their own backdrop.
 
+## Viewfinder look, preview behind ?look=finder · as of 2026-12-23, not yet judged by the owner
+- Asked for the same day the picture-first look went live: "the design is trash". What was wrong: the overview was a streaming clone (3,000 px of shelves), modes wore pictures that said nothing about them, three ways to pick a mode, black pages before a timed mode starts.
+- Direction: a camera's screen. One picture in the shape of the mode, a strip for the mode, one big Start, words instead of icons beside it.
+- Camera apps were criticised for hiding modes behind a swipe and for swipes going the unexpected way, hence groups always in view, only the strip changes mode, and names can be tapped.
+  https://www.macrumors.com/guide/ios-26-camera-app/ (2025-07-14), https://www.macworld.com/article/2869044/ios-26-beta-5-fixes-one-of-the-most-annoying-camera-app-changes.html (2025-08-05) · checked 2026-12-23
+- A row should reach its last item in 3-4 swipes, otherwise offer a list: one group per strip, plus All modes.
+  https://www.nngroup.com/articles/mobile-carousels/ (2018-08) · checked 2026-12-23
+- Colour from a picture: take only the hue, fix the lightness per role, drop near-grey pictures to a neutral, use less of dark yellow-green. Material does the same scoring and the olive fix.
+  https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/typescript/score/score.ts · checked 2026-12-23
+  Counting skin hues (25-85) at half weight is our own guess, `unverified` on the real library.
+- Text contrast over 24 hues, 3 themes: at least 4.5:1 (`tests/browser_finder.py`), also on the start screen over a pure white picture.
+
+## Firefox for Android 158-161 · effects and gestures
+- `backdrop-filter` over scrolling pages is slow (open), and a video can shift under it (unconfirmed). The viewfinder look has none; the live look still has it on the decks.
+  bugzilla 1732817, 2087749 · checked 2026-12-23
+- `navigator.vibrate` returns true but does nothing since 79, so no vibration in this app is felt there.
+  browser-compat-data api/Navigator.json, bugzilla 1653318 · checked 2026-12-23
+- `scrollsnapchange` is missing; the strip compares name centres on `scroll`.
+  browser-compat-data api/Element.json, bugzilla 1998566 · checked 2026-12-23
+- With the address bar on top, `env(safe-area-inset-bottom)` can be counted twice (open, unconfirmed): the strip caps it at 12 px.
+  bugzilla 2057232 · checked 2026-12-23
+
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.
   bugzilla 1897707 (filed FF126) · checked 2026-12-12

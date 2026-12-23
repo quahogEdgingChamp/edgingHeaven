@@ -81,7 +81,9 @@ with tempfile.TemporaryDirectory() as tmp:
         # ---- sets (carousel posts) ----
         found = pg.evaluate("""() => {
           for (let tries = 0; tries < 30; tries += 1) {
-            if (mix.posts.some((p) => p.items.length > 1)) return true;
+            // The checks below also need a photo on its own and a clip.
+            if (mix.posts.some((p) => p.items.length > 1) && mix.posts.some((p) => p.items[0].kind === 'video')
+              && mix.posts.some((p) => p.items.length === 1 && p.items[0].kind === 'photo')) return true;
             rebuildMix();
           }
           return false;
@@ -96,7 +98,8 @@ with tempfile.TemporaryDirectory() as tmp:
         sid = pg.evaluate("() => mix.posts.find((p) => p.items.length > 1).id")
         n = pg.evaluate(f"() => mix.posts[{sid}].items.length")
         check("set shows one dot per photo", pg.evaluate(f"() => mix.posts[{sid}].node.querySelectorAll('.mix-dots i').length") == n)
-        check("set shows 1/N", pg.inner_text(f'.mix-post[data-post="{sid}"] .mix-count') == f"1/{n}")
+        # text_content: a post still off screen is not drawn, so it has no inner text.
+        check("set shows 1/N", pg.text_content(f'.mix-post[data-post="{sid}"] .mix-count') == f"1/{n}")
         check("set post becomes active when on screen", pg.evaluate(SHOW_POST, sid) == sid)
         pg.keyboard.press("ArrowRight")
         pg.wait_for_timeout(300)

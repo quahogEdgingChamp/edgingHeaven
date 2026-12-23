@@ -96,6 +96,7 @@ function storyHue(name) {
 function paintAvatar(node, name) {
   node.textContent = storyInitials(name);
   node.style.setProperty("--hue", String(storyHue(name)));
+  if (finderLook) faceFor(node, name);
 }
 
 /* ---- the row ---- */

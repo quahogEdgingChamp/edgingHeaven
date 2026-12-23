@@ -124,14 +124,19 @@ function currentPools() {
   return homeLook.pools;
 }
 
-function modeCover(mode) {
+// The pictures that suit a mode.
+function modeCoverPool(mode) {
   const pools = currentPools();
   const group = MODE_GROUPS.find((entry) => entry.modes.includes(mode))?.label;
   const wanted = ["toktinder", "feed"].includes(mode) ? pools.videos
     : group === "Dangerous" ? pools.unkept
     : group === "Your best" || mode === "ranked" || mode === "duel" ? pools.kept.filter((item) => item.kind === "photo")
     : pools.photos;
-  return dayPick(wanted.length ? wanted : pools.all, mode);
+  return wanted.length ? wanted : pools.all;
+}
+
+function modeCover(mode) {
+  return dayPick(modeCoverPool(mode), mode);
 }
 
 /* ---- pieces ---- */
@@ -329,6 +334,10 @@ function buildShelves() {
 }
 
 function syncOverview() {
+  if (finderLook) {
+    syncFinder();
+    return;
+  }
   const last = MODE_CARDS.find((card) => card.mode === state.settings.lastMode) || MODE_CARDS[0];
   el("continueButton").innerHTML = '<svg aria-hidden="true" viewBox="0 0 14 14"><path d="M2 1v12l11-6z"/></svg>';
   el("continueButton").append(last.name);
@@ -365,12 +374,14 @@ function addGlow(host) {
     if (event.type === "timeupdate" && performance.now() - painted < 1500) return;
     painted = performance.now();
     try { canvas.getContext("2d").drawImage(media, 0, 0, 24, 24); } catch { /* not decodable yet */ }
+    // Only what is on screen gives its colour, not the next clip getting ready.
+    if (finderLook && media.getClientRects().length && Math.abs(host.getBoundingClientRect().top) < window.innerHeight / 2) tintFrom(canvas);
   };
   ["load", "loadeddata", "timeupdate"].forEach((type) => host.addEventListener(type, paint, true));
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".swipe-card, .dangerous-card, .stake-stage").forEach(addGlow);
+  document.querySelectorAll(finderLook ? ".swipe-card, .dangerous-card, .stream-stage, .duel-side" : ".swipe-card, .dangerous-card, .stake-stage").forEach(addGlow);
   // The tint is dark or light with the theme, so it is mixed again when that changes.
   new MutationObserver(() => {
     if (el("heroImage").classList.contains("ready")) document.documentElement.style.setProperty("--wash", washFrom(el("heroImage")));

@@ -225,6 +225,7 @@ function buildMixPost(post) {
   avatar.className = "mix-post-avatar";
   avatar.textContent = mixInitials(model);
   avatar.style.setProperty("--hue", String(mixHue(model)));
+  if (finderLook) faceFor(avatar, model);
   const who = document.createElement("div");
   who.className = "mix-who";
   const name = document.createElement("strong");
@@ -364,7 +365,7 @@ function buildMixClip(post, article) {
 // The box takes the first file's shape, between 4:5 tall and 1.91:1 wide as
 // a feed does; a taller clip or photo sits inside it, never cropped.
 function setMixAspect(article, width, height) {
-  const ratio = clampNumber(width / height, 0.8, 1.91);
+  const ratio = clampNumber(width / height, finderLook ? 0.66 : 0.8, 1.91);
   article.style.setProperty("--mix-aspect", String(ratio));
 }
 

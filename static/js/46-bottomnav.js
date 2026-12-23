@@ -33,7 +33,7 @@ function openLauncherAt(groupLabel) {
 
 function setupBottomNav() {
   const nav = el("bottomNav");
-  if (!nav) return;
+  if (!nav || finderLook) return; // the viewfinder look fills it itself (51-finder.js)
   nav.replaceChildren(...BOTTOM_NAV.map(entry => {
     const button = document.createElement("button");
     button.type = "button";
