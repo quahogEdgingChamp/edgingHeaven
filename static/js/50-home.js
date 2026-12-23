@@ -1,11 +1,10 @@
 /* ==========================================================================
-   The modern look, previewed with ?look=modern
+   Overview, covers and the glow behind pictures
 
-   Home is made of your own pictures: one loved photo fills the top and tints
-   the page, then shelves of covers. The mode picker wears the same covers, and
-   the decks show a blurred glow of the picture instead of black bars. The
-   styles are in design/modern.css. Loaded after every other script, so it can
-   replace renderOverview, syncOverview and renderModeLauncher.
+   The overview is made of your own pictures: one loved photo fills the top and
+   tints the page, then shelves of covers. The mode picker wears the same
+   covers, and the decks show a blurred glow of the picture instead of black
+   bars. Loaded last; nothing here runs before the page is ready.
    ========================================================================== */
 
 const COVER_WIDTH = 480;
@@ -86,7 +85,7 @@ function dayPick(list, key) {
   return list[(hash >>> 0) % list.length];
 }
 
-const homeLook = { signature: "", pools: null, hero: null };
+const homeLook = { signature: "", poolsFor: "", pools: null, hero: null };
 
 function homePools() {
   const photos = (state.library.images || []).map((item) => ({ ...item, kind: "photo" }));
@@ -110,8 +109,23 @@ function homePools() {
   };
 }
 
+function librarySignature() {
+  const counts = state.library.counts || {};
+  return [state.library.mediaDirectory, state.library.scanId, counts.images, counts.videos, counts.liked, counts.loved].join("|");
+}
+
+// Sorting 50,000 files takes a moment, so only when the library changed.
+function currentPools() {
+  const signature = librarySignature();
+  if (!homeLook.pools || homeLook.poolsFor !== signature) {
+    homeLook.poolsFor = signature;
+    homeLook.pools = homePools();
+  }
+  return homeLook.pools;
+}
+
 function modeCover(mode) {
-  const pools = homeLook.pools ||= homePools();
+  const pools = currentPools();
   const group = MODE_GROUPS.find((entry) => entry.modes.includes(mode))?.label;
   const wanted = ["toktinder", "feed"].includes(mode) ? pools.videos
     : group === "Dangerous" ? pools.unkept
@@ -225,18 +239,25 @@ function pickHero() {
 }
 
 function paintHero() {
-  const hero = document.querySelector(".m-hero");
   const item = homeLook.hero;
-  hero.hidden = !item;
-  if (!item) return;
-  const name = (item.folder || "").split("/")[0];
+  const files = homeLook.pools.all.length;
+  const image = el("heroImage");
+  el("homeHero").classList.toggle("no-picture", !item);
+  el("heroOpen").hidden = el("heroNext").hidden = !item;
+  el("continueButton").hidden = !files;
+  const name = item ? (item.folder || "").split("/")[0] : "";
   const model = homeLook.pools.models.find((entry) => entry.name === name);
-  hero.querySelector("h2").textContent = name || "Your library";
-  hero.querySelector("p").textContent = model
+  el("heroModel").hidden = !model;
+  el("heroTitle").textContent = name || (files ? "Your library" : "Your library is empty");
+  el("heroMeta").textContent = model
     ? [model.kept.length && `${model.kept.length.toLocaleString()} kept`, `${model.files.toLocaleString()} files`].filter(Boolean).join(" · ")
-    : `${homeLook.pools.all.length.toLocaleString()} files`;
-  const image = hero.querySelector("img");
+    : files ? `${files.toLocaleString()} files` : "Choose a folder in Settings to begin.";
   image.classList.remove("ready");
+  if (!item) {
+    image.removeAttribute("src");
+    document.documentElement.style.removeProperty("--wash");
+    return;
+  }
   image.onload = () => {
     image.classList.add("ready");
     document.documentElement.style.setProperty("--wash", washFrom(image));
@@ -244,30 +265,17 @@ function paintHero() {
   image.src = mediaUrl(item.path);
 }
 
-function buildHero() {
-  const hero = document.createElement("section");
-  hero.className = "m-hero";
-  hero.innerHTML = `
-    <button type="button" class="m-hero-open" aria-label="Open this picture"><img class="m-cover" alt="" /></button>
-    <div class="m-hero-copy">
-      <h2></h2><p></p>
-      <div class="m-hero-actions">
-        <button type="button" class="m-round" data-hero="model" aria-label="See this model"><svg aria-hidden="true"><use href="#i-folder"/></svg></button>
-        <button type="button" class="m-round" data-hero="next" aria-label="Another picture"><svg aria-hidden="true"><use href="#i-shuffle"/></svg></button>
-      </div>
-    </div>`;
-  hero.querySelector(".m-hero-actions").prepend(el("continueButton"));
-  hero.querySelector(".m-hero-open").addEventListener("click", () => {
+function renderOverview() {
+  el("heroOpen").addEventListener("click", () => {
     state.gallery.items = [homeLook.hero];
     openLightbox(0);
   });
-  hero.querySelector('[data-hero="model"]').addEventListener("click", () => openModelFromHome((homeLook.hero.folder || "").split("/")[0]));
-  hero.querySelector('[data-hero="next"]').addEventListener("click", () => { pickHero(); paintHero(); });
+  el("heroModel").addEventListener("click", () => openModelFromHome((homeLook.hero.folder || "").split("/")[0]));
+  el("heroNext").addEventListener("click", () => { pickHero(); paintHero(); });
   const scroller = document.querySelector("#homeMode .home-scroll");
-  scroller.prepend(hero);
   // Past the picture, the header needs a ground of its own.
   scroller.addEventListener("scroll", () => {
-    document.documentElement.classList.toggle("m-scrolled", scroller.scrollTop > hero.offsetHeight - 210);
+    document.documentElement.classList.toggle("m-scrolled", scroller.scrollTop > el("homeHero").offsetHeight - 210);
   }, { passive: true });
 }
 
@@ -287,10 +295,8 @@ function restoreHome() {
   document.querySelectorAll("#homeMode .m-cover:not([src])").forEach((image) => {
     if (image.coverItem) coverObserver.observe(image);
   });
-  if (homeLook.hero && !document.querySelector(".m-hero .m-cover").hasAttribute("src")) paintHero();
+  if (homeLook.hero && !el("heroImage").hasAttribute("src")) paintHero();
 }
-
-renderOverview = function () { buildHero(); };
 
 function buildShelves() {
   const pools = homeLook.pools;
@@ -322,7 +328,7 @@ function buildShelves() {
   ].filter(Boolean));
 }
 
-syncOverview = function () {
+function syncOverview() {
   const last = MODE_CARDS.find((card) => card.mode === state.settings.lastMode) || MODE_CARDS[0];
   el("continueButton").innerHTML = '<svg aria-hidden="true" viewBox="0 0 14 14"><path d="M2 1v12l11-6z"/></svg>';
   el("continueButton").append(last.name);
@@ -332,29 +338,17 @@ syncOverview = function () {
     return;
   }
   if (!state.libraryReady) return;
-  const counts = state.library.counts || {};
-  const signature = [state.library.mediaDirectory, state.library.scanId, counts.images, counts.videos, counts.liked, counts.loved, new Date().toDateString()].join("|");
+  const signature = `${librarySignature()}|${new Date().toDateString()}`;
   if (signature === homeLook.signature) {
     restoreHome();
     return;
   }
   homeLook.signature = signature;
-  homeLook.pools = homePools();
+  currentPools();
   if (!homeLook.hero || !homeLook.pools.all.some((item) => item.path === homeLook.hero.path)) pickHero();
   paintHero();
   buildShelves();
-};
-
-/* ---- mode picker ---- */
-
-const plainLauncher = renderModeLauncher;
-renderModeLauncher = function () {
-  plainLauncher();
-  controls.launcherGrid.querySelectorAll(".launcher-card").forEach((card, index) => {
-    const mode = MODE_GROUPS.flatMap((entry) => entry.modes)[index];
-    card.prepend(cover(modeCover(card.dataset.mode || mode)));
-  });
-};
+}
 
 /* ---- a glow of the picture behind the picture ---- */
 
@@ -377,4 +371,8 @@ function addGlow(host) {
 
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".swipe-card, .dangerous-card, .stake-stage").forEach(addGlow);
+  // The tint is dark or light with the theme, so it is mixed again when that changes.
+  new MutationObserver(() => {
+    if (el("heroImage").classList.contains("ready")) document.documentElement.style.setProperty("--wash", washFrom(el("heroImage")));
+  }).observe(document.body, { attributes: true, attributeFilter: ["data-theme"] });
 });

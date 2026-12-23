@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-stakes-", ignore_cleanup_errors=
 
         # ---- the shell knows them
         for name in ("Grip", "Fuse", "Verdict"):
-            card = page.locator(f'.home-mode[data-mode="{name.lower()}"]')
+            card = page.locator(f'.m-tile[data-mode="{name.lower()}"]')
             check(f"{name} is on the overview", card.count() == 1 and name in card.text_content())
 
         # ---- looking costs nothing
@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-stakes-", ignore_cleanup_errors=
         js("Object.assign(stakes.grip, { since: 5, restLeft: 0.05 })")
         page.wait_for_function("stakes.grip.phase === 'lost' && !stakes.grip.busy")
         check("running out of rest loses exactly that file", everything - on_disk(lib) == {gone}, everything - on_disk(lib))
-        check("without a sound, a buzz or an effect", js("noise") == 0 and page.locator("#gripStage canvas").count() == 0)
+        check("without a sound, a buzz or an effect", js("noise") == 0 and page.locator("#gripStage canvas:not(.m-glow)").count() == 0)
         check("the picture is simply gone", js("!stakes.grip.stage.item && el('gripStage').dataset.activeKind === 'idle'") and page.text_content("#gripCue") == "Gone")
         page.click("#gripUndo")
         page.wait_for_function("stakes.grip.phase === 'idle' && !stakes.grip.busy")

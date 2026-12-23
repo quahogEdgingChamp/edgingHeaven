@@ -59,8 +59,8 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
     screen (1280px+) it docks beside the stage so changes are visible live and
     the keyboard keeps working
 - `Show: All / Unrated / Liked / Loved` in every mode, so Escalation, Mosaic, Session,
-  Feed, Duel, Rediscover and the timed modes can play only what you kept. `Play your favorites`
-  shortcuts on the overview and in Collection set this up in one tap
+  Feed, Duel, Rediscover and the timed modes can play only what you kept. The `Play
+  what you kept` shortcuts in Collection set this up in one tap
 - One-row header: the active mode's tools (Undo, Focus, Adjust…) sit in the top
   bar, so the stage gets the room. Phones show the mode name as the mode picker
 - Phones held sideways, and Focus mode, go full screen: the stage fills the
@@ -73,8 +73,13 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Gallery video tiles show a still frame. There is no ffmpeg on the server, so
   the browser grabs one frame (two at a time, only for tiles on screen) and the
   server keeps it; every later visit, on any device, just loads a small JPEG
-- Three themes: `Tidal` (deep blue, mint — default), `Velvet` (warm black,
-  rose), `Fern` (light). Media stages stay dark in all of them
+- **The pictures are the interface.** The overview opens with one of your loved
+  photos and takes its colour from it; shuffle for another. Below it are shelves of
+  covers: loved, new, your models and every mode. Covers are small stills made in the
+  browser and kept on the server like the video stills, the same all day. The decks
+  fill the screen, with a blurred glow of the picture instead of black bars
+- Three themes: `Dark` (neutral grey — default), `Velvet` (warm black, rose),
+  `Light`. Colour only comes from the media, from deleting and from Love
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
   unreadable files skipped automatically, loading states with Retry/Skip
 - One video player for every mode (`static/js/05-player.js`): a dropped
@@ -470,8 +475,7 @@ have its database open. Bookmarks (`bookmarks.json`) and their preview pictures 
 
 ### Dangerous
 
-Its own section in the sidebar, red everywhere (sidebar, mode picker, overview,
-title), so a mode that deletes is never mistaken for one that only looks. All of
+Its own section everywhere, red in the sidebar and with red delete buttons, so a mode that deletes is never mistaken for one that only looks. All of
 them have **Focus** (`F`, real fullscreen where the browser allows it; a phone
 held sideways goes full screen by itself), and their tools never fade there. Every
 mode here moves the **original file** into `<media folder>/.heaven-trash/<token>/media`

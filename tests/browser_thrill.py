@@ -34,7 +34,7 @@ WATCH_NOISE = """() => {
   window.AudioContext = class extends Real { constructor(...a) { super(...a); window.noise.audio += 1; } };
   navigator.vibrate = () => { window.noise.buzz += 1; return true; };
   new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => {
-    if (n.nodeType === 1 && (n.matches('canvas') || n.querySelector('canvas'))) window.noise.canvas += 1;
+    if (n.nodeType === 1 && (n.matches('canvas:not(.m-glow)') || n.querySelector('canvas:not(.m-glow)'))) window.noise.canvas += 1;
   }))).observe(document, { childList: true, subtree: true });
 }"""
 QUIET_STATE = "() => window.noise"
@@ -176,6 +176,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.route("**/api/trash", lambda r: route_trash(r) if r.request.method == "POST" else r.continue_())
         page.route("**/api/restore-many", route_restore_many)
         page.route("**/api/restore", route_restore)
+        # These files exist only in this page, so the server cannot keep their covers.
+        page.route("**/api/thumb*", lambda r: r.fulfill(status=200, body="{}") if r.request.method == "POST" else r.continue_())
         page.goto(url)
         page.wait_for_function("() => state.library && state.library.images && state.library.images.length > 0")
         page.evaluate("() => { state.audioUnlocked = false; }")
@@ -367,6 +369,9 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.keyboard.press("Escape")
 
         # ---- phone ----
+        # Swipe and Grid deal at random and may have trashed both Loved files, the reward's source.
+        for path in ("Gamma/loved.jpg", "Gamma/loved2.jpg"):
+            moved(path, True, f"loved-{path}")
         phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         mp = phone.new_page()
         mp.on("pageerror", lambda e: errors.append(str(e)))
