@@ -2978,6 +2978,13 @@ html.modern .stage-meta, html.modern .dangerous-caption { text-shadow: 0 1px 10p
   html.modern .stage-meta h2 { font-size: 1.0625rem; }
   html.modern #dangerousMode :is(.dangerous-footnote, .cleanup-meter, .frame-strip) { display: none; }
 
+  /* What a deck has to say starts below the floating header. */
+  html.modern #dangerousMode .readonly-note { position: absolute; z-index: 5; top: calc(62px + env(safe-area-inset-top)); left: 12px; right: 12px; border: 0; background: var(--glass); backdrop-filter: blur(16px); color: #f4f4f5; }
+  html.modern #dangerousMode .readonly-note:not([hidden]) + .readonly-note { top: calc(146px + env(safe-area-inset-top)); }
+  html.modern :is(.blitz-pill, .rediscover-badge) { top: calc(66px + env(safe-area-inset-top)); }
+  html.modern body:not(.immersive) .readonly-note:not([hidden]) ~ .dangerous-card .blitz-pill { top: calc(162px + env(safe-area-inset-top)); }
+  html.modern :is(.stamp-left, .stamp-right, .danger-stamp) { top: calc(80px + env(safe-area-inset-top)); }
+
   /* Grip, Fuse, Verdict: the counters sit on the picture */
   html.modern :is(#gripMode, #fuseMode, #verdictMode) { position: relative; }
   html.modern :is(#gripMode, #fuseMode, #verdictMode) .stream-stage { position: absolute; inset: 0; border-radius: 0; }
@@ -3007,6 +3014,14 @@ html.modern .stage-meta, html.modern .dangerous-caption { text-shadow: 0 1px 10p
   .m-row[data-shape="tall"] .m-tile { width: 178px; }
   .m-row[data-shape="photo"] .m-tile { width: 160px; }
   .m-row[data-shape="square"] .m-tile { width: 196px; }
+}
+/* Grip, Fuse, Verdict in full screen: the counters end where the tools begin. */
+@media (min-width: 768px) {
+  html.modern body.immersive :is(#gripMode, #fuseMode, #verdictMode) { position: relative; }
+  html.modern body.immersive :is(#gripMode, #fuseMode, #verdictMode) .stream-stage { position: absolute; inset: 0; }
+  html.modern body.immersive :is(#gripMode, #fuseMode, #verdictMode) .stake-board { position: absolute; z-index: 5; top: calc(18px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); right: calc(290px + env(safe-area-inset-right)); max-width: 760px; text-shadow: 0 1px 10px rgb(0 0 0 / 0.6); pointer-events: none; }
+  html.modern body.immersive .stake-board * { color: #f4f4f5; }
+  html.modern body.immersive .stake-bar { background: rgb(255 255 255 / 0.25); height: 4px; }
 }
 /* Phone held sideways: a low, wide picture, with the words in its lower half. */
 @media (max-height: 500px) and (orientation: landscape) {

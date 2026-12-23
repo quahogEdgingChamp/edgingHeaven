@@ -45,12 +45,18 @@ LAYOUT_CHECK = r"""() => {
                    ...document.querySelectorAll('.stage-toolbar.active button, #modeMenuButton, #themeButton')];
   const clipped = buttons.filter(b => { const r = vis(b); return r && (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.left < -1 || r.top < -1); }).map(b => b.id || b.className);
   const zones = [];
-  const t = document.getElementById('toktinderTransport'); if (panel.contains(t)) zones.push(vis(t));
-  panel.querySelectorAll('.dangerous-card > video:not([hidden])').forEach(v => { const r = vis(v); if (r) zones.push({left: r.left, right: r.right, top: r.bottom - 48, bottom: r.bottom}); });
+  panel.querySelectorAll('.video-transport').forEach(t => { const r = vis(t); if (r) zones.push(r); });
   const covering = [...panel.querySelectorAll('.swipe-actions button, .dangerous-actions button')].filter(b => zones.some(z => hit(vis(b), z))).map(b => b.id);
+  // What a mode says (notes, timers, counters) must not hide under the header's buttons.
+  const spoken = [...panel.querySelectorAll('.readonly-note, .blitz-pill')], were = spoken.map(n => n.hidden);
+  spoken.forEach(n => { n.hidden = false; if (n.matches('.blitz-pill')) n.textContent = '0:42 left'; });
+  const header = [...document.querySelectorAll('.topbar button')].map(vis);
+  const underHeader = [...spoken, ...panel.querySelectorAll('.rediscover-badge, .stake-cell, .stake-hint')]
+    .filter(n => header.some(h => hit(vis(n), h))).map(n => n.id || n.className);
+  spoken.forEach((n, i) => { n.hidden = were[i]; });
   return {
     overflow: document.documentElement.scrollWidth > innerWidth + 1,
-    clipped, covering,
+    clipped, covering, underHeader,
     inactiveMedia: document.querySelectorAll('.mode-panel:not(.active) video[src], .mode-panel:not(.active) img[src]').length,
     topbar: Math.round(document.querySelector('.topbar').getBoundingClientRect().height),
   };
@@ -117,7 +123,14 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             for width, height in VIEWPORTS:
                 # Newer Chromium refuses to resize a window that is fullscreen.
                 page.evaluate("() => document.fullscreenElement && document.exitFullscreen()")
-                page.set_viewport_size({"width": width, "height": height})
+                for attempt in range(10):
+                    try:
+                        page.set_viewport_size({"width": width, "height": height})
+                        break
+                    except Exception:  # the window is still leaving fullscreen
+                        if attempt == 9:
+                            raise
+                        page.wait_for_timeout(300)
                 # A sidebar entry shows its name, its icon or both, never nothing.
                 blank = page.evaluate("""() => [...document.querySelectorAll('.workspace-link')]
                   .filter(n => n.getClientRects().length && ![...n.children].some(c => c.getClientRects().length))
@@ -131,7 +144,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
                             page.evaluate("setFocusMode(true)")
                             page.wait_for_timeout(60)
                         issue = page.evaluate(LAYOUT_CHECK)
-                        if issue["overflow"] or issue["clipped"] or issue["covering"] or issue["inactiveMedia"]:
+                        if issue["overflow"] or issue["clipped"] or issue["covering"] or issue["underHeader"] or issue["inactiveMedia"]:
                             issues.append((width, height, mode, focus, issue))
                         if width <= 767 and mode != "home" and not focus and issue["topbar"] > 64:
                             issues.append((width, height, mode, "topbar too tall", issue["topbar"]))

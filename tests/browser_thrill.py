@@ -176,6 +176,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.route("**/api/trash", lambda r: route_trash(r) if r.request.method == "POST" else r.continue_())
         page.route("**/api/restore-many", route_restore_many)
         page.route("**/api/restore", route_restore)
+        # These files exist only in this page, so the server cannot keep their covers.
+        page.route("**/api/thumb*", lambda r: r.fulfill(status=200, body="{}") if r.request.method == "POST" else r.continue_())
         page.goto(url)
         page.wait_for_function("() => state.library && state.library.images && state.library.images.length > 0")
         page.evaluate("() => { state.audioUnlocked = false; }")
