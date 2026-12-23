@@ -26,15 +26,15 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
 - Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
 
-## Calm look "Dusk" · preview since 2026-12-23, opened with ?look=calm
-- Rejected the same day by the owner: a black, all-capitals, flat-colour look with a red page in Dangerous. Too harsh. Do not go back to pure black, pure white text, big condensed capitals or colour floods.
-- Direction: soft grey-green page, one sage accent, clay for deleting, straw for Love; Nunito in sentence case; plain rows instead of cards. Main reference: thin type, few elements, one tone.
-  https://endel.io/ · viewed 2026-12-23
-- Plain list rows instead of a wall of cards.
-  https://culturedcode.com/things/ · viewed 2026-12-23
-- Dark grey instead of pure black, and no strongly saturated colours, which strain the eyes in dark mode.
-  https://smashingmagazine.com/2025/04/inclusive-dark-mode-designing-accessible-dark-themes/ (2025-04-15) · checked 2026-12-23
-- Source is `design/calm.css`; `design/build-preview.py` packs it and the font into `static/js/50-calm.js`. Body text about 12:1 on the page (light theme 9:1), every token pair at least 4.5:1.
+## Modern look · preview since 2026-12-23, opened with ?look=modern
+- Rejected the same day by the owner: a black, all-capitals, flat-colour look (too harsh), then a soft grey-green one with rounded type and lists of icon rows (generic). Recolouring the same page of icons, cards and pills is not a new design.
+- Direction: the pictures are the interface. One loved photo fills the top of the overview and tints the page; shelves of covers in four shapes; the mode picker wears the same covers; decks fill the screen with a blurred glow of the picture instead of black bars. Neutral greys, colour only from the media, for deleting and for Love. No icons or descriptions on the overview.
+- Main reference: art to the edges, cover shelves and a floating tab bar on neutral grey, for a media library.
+  https://watch.plex.tv/ · viewed 2026-12-23 at 412 px
+- Pictures first with quiet neutral type; artwork carries the first screen.
+  https://www.cosmos.so/discover , https://tv.apple.com/ · viewed 2026-12-23 at 412 px
+- Font: Hanken Grotesk (OFL, `design/HankenGrotesk-OFL.txt`). Source is `design/modern.css`; `design/build-modern.py` packs it into `static/js/50-modern-css.js`. Behaviour: `static/js/50-modern.js`.
+- Text on the big photo, measured on the pixels of 21 photos in 3 themes: at least 5.9:1.
 - Do not animate opacity on `.mode-panel`: it makes a stacking context and the control sheets end up under their own backdrop.
 
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161

@@ -322,7 +322,7 @@ LOCK_FREE_ATTEMPTS = 5
 # Reachable without unlocking: the page itself, so it can show the PIN pad.
 PUBLIC_PATHS = {"/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/api/lock", "/api/unlock"}
 STATIC_JS_RE = re.compile(r"/js/[0-9a-z-]+\.js")
-FEATURES = ["love", "marks", "sessions", "lock", "simp", "bookmarks", "additions", "dangerousKept", "cleanup", "modelReset", "smart", "health"]
+FEATURES = ["love", "marks", "sessions", "lock", "simp", "bookmarks", "additions", "dangerousKept", "cleanup", "modelReset", "smart", "health", "photo-stills"]
 # Downloads (simpjobs.py): /api/simp/jobs/<id>/log and /api/simp/jobs/<id>/cancel.
 SIMP_JOB_RE = re.compile(r"/api/simp/jobs/([a-f0-9]{12})/(log|cancel|arrivals)")
 # Bookmark previews: /api/simp/previews/<model, URL-encoded>/<n>.<ext>
@@ -1494,9 +1494,9 @@ class MediaLibrary:
         return candidate
 
     def thumb_path(self, relative_path: str) -> Optional[Path]:
-        """Where the still for this video lives (see _still_for)."""
+        """Where the small still for this photo or video lives (see _still_for)."""
         file_path = self.resolve_media_path(relative_path)
-        if file_path is None or file_path.suffix.lower() not in VIDEO_EXTENSIONS:
+        if file_path is None or file_path.suffix.lower() not in VIDEO_EXTENSIONS | IMAGE_EXTENSIONS:
             return None
         return self._still_for(relative_path, file_path.stat())
 
@@ -2559,7 +2559,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
         if not ok:
-            self._send_json({"error": "Not a video thumbnail."}, HTTPStatus.BAD_REQUEST)
+            self._send_json({"error": "Not a thumbnail of a file in the library."}, HTTPStatus.BAD_REQUEST)
             return
         self._send_json({"ok": True})
 

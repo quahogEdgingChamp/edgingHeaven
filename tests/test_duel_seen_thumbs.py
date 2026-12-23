@@ -69,8 +69,10 @@ class SeenTests(LibraryCase):
 
 
 class ThumbTests(LibraryCase):
-    def test_only_videos_get_thumbs_and_keys_follow_the_file(self):
-        self.assertIsNone(self.library.thumb_path("a/one.jpg"))
+    def test_photos_and_videos_get_thumbs_and_keys_follow_the_file(self):
+        self.assertTrue(self.library.save_thumb("a/one.jpg", JPEG_MAGIC + b"small"))
+        self.assertEqual(self.library.thumb_path("a/one.jpg").read_bytes(), JPEG_MAGIC + b"small")
+        self.assertNotEqual((self.media / "a/one.jpg").read_bytes(), JPEG_MAGIC + b"small")
         self.assertIsNone(self.library.thumb_path("../outside.mp4"))
         body = JPEG_MAGIC + b"frame"
         self.assertTrue(self.library.save_thumb("a/clip.mp4", body))
@@ -110,7 +112,8 @@ class ThumbHTTPTests(LibraryCase):
         status, _ = self.request("/api/thumb?path=a/clip.mp4", JPEG_MAGIC + b"frame")
         self.assertEqual(status, 200)
         self.assertEqual(self.request("/thumb?path=a/clip.mp4"), (200, JPEG_MAGIC + b"frame"))
-        self.assertEqual(self.request("/api/thumb?path=a/one.jpg", JPEG_MAGIC + b"frame")[0], 400)
+        self.assertEqual(self.request("/api/thumb?path=a/one.jpg", JPEG_MAGIC + b"frame")[0], 200)
+        self.assertEqual(self.request("/api/thumb?path=a/missing.jpg", JPEG_MAGIC + b"frame")[0], 400)
         # The connection stays usable after a rejected upload.
         self.assertEqual(json.loads(self.request("/api/duel")[1]), {"ratings": {}})
 
