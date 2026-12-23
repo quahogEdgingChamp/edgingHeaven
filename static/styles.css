@@ -235,7 +235,7 @@ h1, h2, .display {
   line-height: 0.95;
   text-transform: uppercase;
 }
-.stage-meta h2, #modelName, #dlDialogTitle, #modelResetName { text-transform: none; }
+.stage-meta h2, #modelName, #dlDialogTitle, #dlNowTitle, #dlArrivalsTitle, #twDialogTitle, #modelResetName { text-transform: none; }
 .stage-meta h2 { font-family: var(--font); font-stretch: 100%; line-height: 1.3; }
 
 .icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
