@@ -18,13 +18,21 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - HEVC (hvc1) files play on the user's phone: 81 in the library, none in the error log.
   playback.jsonl · checked 2026-12-03
 
-## Design direction · chosen 2026-12-03
-- Direction: Material 3 for phones (tonal surfaces, 48 px targets, bottom navigation bar on browse pages, bottom sheets); IBM Carbon density for list pages (40-48 px rows, 14 px text, icon + label + colour status); Apple HIG / YouTube conventions for video (controls over a scrim, seek on release, double-tap ±10 s, resume without asking).
-  m3.material.io (JS-rendered: numbers partly unverified), carbondesignsystem.com/llms.txt, developer.apple.com/design/human-interface-guidelines/playing-video.md, 9to5google.com 2025-10-14 (YouTube player) · checked 2026-12-03
-- Closest shipped reference: Immich web (dark #0A0A0A / surface #212121 / text #E5E7EB, pale accent, tonal depth, 8 px radii), github.com/immich-app/immich web/src/app.css · checked 2026-12-03. Kept this app's own three palettes (Tidal, Velvet, Fern) rather than copying.
-- Tokens added (static/styles.css): --fs-label 12, --fs-label-lg 13, --fs-body 14, --fs-body-lg 15 (phone body), --fs-title 16, --fs-title-lg 20, --fs-headline 24, --fs-display 28 px; --dur-short 150 ms, --dur-medium 250 ms, --ease-standard cubic-bezier(.2,0,0,1). Radii unchanged (8/12/16/22/full).
-- Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
-- Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
+## Design direction · chosen 2026-12-23 (replaces the Material 3 one of 2026-12-03)
+- Direction: a late-night channel list. Black, warm white, square edges, hairlines instead of cards, very condensed capitals, one flat colour per group of modes, media edge to edge. Primary reference: https://www.nts.live/ (live, viewed 2026-12-23).
+- Borrowed: a whole page flooded in red, for the Dangerous modes only, from https://www.huxleysaga.com/; square edges and one accent per context from https://a24films.com/ (both live, viewed 2026-12-23). Nothing copied but the idea: no logos, no assets.
+- Type: one variable font, Archivo (wdth 62-125, wght 100-900), self-hosted in static/fonts under the SIL OFL 1.1. Titles are width 62, weight 800, capitals; reading text is width 100. Names of files, folders and models are never put in capitals.
+- Radii are 0 (tokens kept, so one place decides). Round only: spinner, status dots, model avatars, the round buttons over a Mix story.
+- The stored theme values are still dark / velvet / light; only their labels changed (After hours, Red room, Daylight).
+- Red means "this deletes": in the Dangerous modes the page is red and the controls stay white, so Delete is the only solid red button.
+- Contrast: text, muted, faint, danger, hold, love and warn are >= 4.5:1 on every surface in all three themes and on the red page (computed from the tokens); axe-core WCAG A/AA clean in tests/browser_design.py.
+- CSS capitals change `innerText`: tests read `textContent` for button and cue wording.
+
+## Firefox for Android 162 · what a page can use
+- `navigator.vibrate` returns true and does nothing since v79, so a cue has to be visible, never a buzz.
+  MDN browser-compat-data 8.1.14 (2026-12-17) · checked 2026-12-23
+- Available: view transitions (144), Screen Wake Lock (126), color-mix (113), @property (128), scroll-driven animations (159), container queries (110). Not available: `-webkit-touch-callout`, the theme-color meta tag, `corner-shape`.
+  MDN browser-compat-data 8.1.14 (2026-12-17) · checked 2026-12-23
 
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.

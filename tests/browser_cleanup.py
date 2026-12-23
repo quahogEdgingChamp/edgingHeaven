@@ -96,9 +96,9 @@ with tempfile.TemporaryDirectory(prefix="heaven-cleanup-") as tmp:
         check("the sidebar has a Dangerous section with six modes", nav[at + 1:at + 7] == ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"], nav)
         check("Sort & rate no longer holds a deleting mode", "dangerous" not in nav[nav.index("#Sort & rate"):at], nav)
         red = page.evaluate("""() => {
-          const probe = document.createElement('i'); probe.style.color = 'var(--danger)'; document.body.append(probe);
+          const probe = document.createElement('i'); probe.style.color = 'var(--g-danger)'; document.body.append(probe);
           const want = getComputedStyle(probe).color; probe.remove();
-          return ['dangerous', 'dgrid', 'djunk', 'dsimilar', 'dfolders'].every(m =>
+          return getComputedStyle(document.querySelector('.workspace-link[data-mode="swipe"]')).color !== want && ['dangerous', 'dgrid', 'djunk', 'dsimilar', 'dfolders'].every(m =>
             getComputedStyle(document.querySelector(`.workspace-link[data-mode="${m}"]`)).color === want);
         }""")
         check("every Dangerous entry is red", red)
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-cleanup-") as tmp:
         page.click("#dgridGrid .sweep-tile:nth-child(1) .sweep-hit")
         page.click("#dgridGrid .sweep-tile:nth-child(3) .sweep-hit")
         check("tapping marks a tile", page.evaluate("el('dgridGrid').querySelectorAll('.is-marked').length") == 2)
-        check("the button says what will happen", page.inner_text("#dgridCommit").strip() == "Delete 2 · keep 10", page.inner_text("#dgridCommit"))
+        check("the button says what will happen", page.text_content("#dgridCommit").strip() == "Delete 2 · keep 10", page.inner_text("#dgridCommit"))
         # Space on the focused tile is its own click: one toggle, not two.
         page.keyboard.press(" ")
         check("Space on a focused tile toggles it once", page.evaluate("el('dgridGrid').querySelectorAll('.is-marked').length") == 1)

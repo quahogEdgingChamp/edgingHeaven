@@ -71,8 +71,11 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Gallery video tiles show a still frame. There is no ffmpeg on the server, so
   the browser grabs one frame (two at a time, only for tiles on screen) and the
   server keeps it; every later visit, on any device, just loads a small JPEG
-- Three themes: `Tidal` (deep blue, mint — default), `Velvet` (warm black,
-  rose), `Fern` (light). Media stages stay dark in all of them
+- Three themes: `After hours` (black and warm white — default), `Red room`
+  (everything in darkroom red, easiest on the eyes at night), `Daylight` (ink on
+  paper). Media stages stay dark in all of them. Each group of modes has one
+  flat colour, on its overview band, in the sidebar and on the page itself; in
+  the Dangerous modes the whole page turns red
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
   unreadable files skipped automatically, loading states with Retry/Skip
 - One video player for every mode (`static/js/05-player.js`): a dropped

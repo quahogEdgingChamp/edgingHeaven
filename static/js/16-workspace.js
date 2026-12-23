@@ -18,23 +18,26 @@ const workspaceNames = { home: "Overview", duel: "Duel", rediscover: "Rediscover
   dfolders: "Folders", survivor: "Survivor", beat: "Beat", redlight: "Red light", dice: "Dice",
   ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights", downloads: "Downloads",
   bookmarks: "Bookmarks", storage: "Storage", health: "Library health" };
-// One grouping for the sidebar, the overview and the mode picker.
+// One grouping for the sidebar, the overview and the mode picker. `key` names
+// the group's colour (data-group in styles.css).
 const MODE_GROUPS = [
-  { label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "mix", "rediscover"] },
+  { key: "sort", label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "mix", "rediscover"] },
   // Everything that deletes lives here, red, away from the modes that only look.
-  { label: "Dangerous", modes: ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
-  { label: "Sit back", modes: ["escalation", "session", "beat", "redlight", "dice", "mosaic"] },
-  { label: "Your best", modes: ["ladder", "spotlight", "highlights"] },
-  { label: "Your library", modes: ["gallery", "ranked", "duel", "bookmarks", "downloads", "storage", "health"] },
+  { key: "danger", label: "Dangerous", modes: ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
+  { key: "watch", label: "Sit back", modes: ["escalation", "session", "beat", "redlight", "dice", "mosaic"] },
+  { key: "best", label: "Your best", modes: ["ladder", "spotlight", "highlights"] },
+  { key: "library", label: "Your library", modes: ["gallery", "ranked", "duel", "bookmarks", "downloads", "storage", "health"] },
 ];
-const MODE_TONES = { duel: "warm", rediscover: "violet", mosaic: "violet", escalation: "warm", session: "warm", dangerous: "danger",
-  dgrid: "danger", djunk: "danger", dsimilar: "danger", dfolders: "danger", survivor: "danger",
-  beat: "warm", redlight: "danger", dice: "violet", ladder: "warm", spotlight: "violet", highlights: "violet" };
 const workspaceEyebrows = { home: "Your library", duel: "Your library", rediscover: "Sort & rate", swipe: "Sort & rate", toktinder: "Sort & rate", feed: "Sort & rate", mix: "Sort & rate",
   dangerous: "Dangerous", dgrid: "Dangerous", djunk: "Dangerous", dsimilar: "Dangerous", dfolders: "Dangerous", survivor: "Dangerous", mosaic: "Sit back", escalation: "Sit back", session: "Sit back",
   beat: "Sit back", redlight: "Sit back", dice: "Sit back", ladder: "Your best", spotlight: "Your best", highlights: "Your best",
   gallery: "Your library", ranked: "Your library", downloads: "Your library",
   bookmarks: "Your library", storage: "Your library", health: "Your library" };
+
+// Overview belongs to no group and stays white, like Sort & rate.
+function modeGroupKey(mode) {
+  return MODE_GROUPS.find((group) => group.modes.includes(mode))?.key || "sort";
+}
 
 function modeKey(mode) {
   const index = ALL_MODES.indexOf(mode);
@@ -42,15 +45,17 @@ function modeKey(mode) {
 }
 
 function initWorkspace() {
-  MODE_GROUPS.forEach(({ label, modes }) => {
+  MODE_GROUPS.forEach(({ key, label, modes }) => {
     const heading = document.createElement("p");
     heading.className = "nav-label";
+    heading.dataset.group = key;
     heading.textContent = label;
     el("workspaceLinks").append(heading);
     modes.forEach(mode => {
       const card = MODE_CARDS.find(c => c.mode === mode);
       const button = document.createElement("button");
       button.className = "workspace-link";
+      button.dataset.group = key;
       button.dataset.mode = mode;
       button.title = modeKey(mode) ? `${workspaceNames[mode]} (${modeKey(mode)})` : workspaceNames[mode];
       button.setAttribute("aria-label", workspaceNames[mode]);
@@ -169,6 +174,7 @@ function initWorkspace() {
 function syncWorkspace() {
   const mode = state.currentMode;
   document.body.dataset.mode = mode;
+  document.body.dataset.group = modeGroupKey(mode);
   document.body.classList.toggle("offline", !state.libraryReady);
   syncModeMenuButton();
   el("workspaceTitle").textContent = workspaceNames[mode] || "Your library";
