@@ -70,6 +70,17 @@ Python 3.14 stdlib server behind `tailscale serve`).
   https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html (2026-11-16) · checked 2026-12-23
 - Owner's verdict on five concept-heavy templates (colour tiles, big words, social feed, photo album, landscape): all rejected, wants "a bit simpler but still pretty".
 
+## Next look: Soft dark, second round · as of 2026-12-23, design only, waiting for the owner's yes
+- Colours liked by the owner: ground #1c1c21, pressable #292930, chosen #3a3a43, text #f3f2f5, quiet text #a9a8b3, pink #f3b9c2 on #3b1820. Font Figtree. The first layout of it was called "slop" (category tiles, boxes in boxes, one layout for every mode).
+- Rules: all 30 modes by name on the start screen and in a switcher that opens from every mode; picture on top, what the mode is doing, buttons, then mode name / undo / options at the very bottom, in the same place everywhere; pink only for the main action; red #d4383f only for deleting, never next to a harmless button; one button in Grid, Junk and Look-alikes that says what it will do ("Delete 2, keep 4").
+- Options: a short sheet with a Close button, picture still visible, Back closes it, no sheet on a sheet. Bottom sheets do not improve reach by themselves.
+  https://www.nngroup.com/articles/bottom-sheet/ (2023-06-11) · checked 2026-12-23
+- Keep consequential buttons away from harmless ones and mark them in more than one way.
+  https://www.nngroup.com/articles/proximity-consequential-options/ (2021-02-14) · checked 2026-12-23
+- Android's back gesture is a swipe in from the left or right edge, so every swipe also needs a button.
+  https://developer.android.com/guide/navigation/gesturenav (no date shown) · checked 2026-12-23
+- `unverified`: that a fixed order is faster than a self-sorting menu (the 2004 study could not be opened); the order is fixed anyway, with the last used modes on top.
+
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.
   bugzilla 1897707 (filed FF126) · checked 2026-12-12
