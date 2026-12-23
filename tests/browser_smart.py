@@ -97,6 +97,10 @@ with tempfile.TemporaryDirectory() as tmp:
         check("passed model still appears (exploration)", lead["dana"] > 0)
 
         # --- watch signals: a quick skip and a slow look reach watch.json
+        # From a clean slate: the new deck may well start on the file already on screen.
+        pg.evaluate("() => { watchState.open.clear(); flushWatch(); }")
+        pg.wait_for_timeout(300)
+        had = api("/api/watch")["watch"]
         pg.evaluate("() => { rebuildDeck('swipe'); renderDeck('swipe'); }")
         first = pg.evaluate("() => currentDeckItem('swipe').path")
         pg.evaluate("() => skipDeckItem('swipe')")
@@ -107,8 +111,9 @@ with tempfile.TemporaryDirectory() as tmp:
         pg.evaluate("() => flushWatch()")
         pg.wait_for_timeout(500)
         watch = api("/api/watch")["watch"]
-        check("quick skip stored as a skip", watch.get(first, {}).get("s") == 1)
-        check("slow look stored, not a skip", watch.get(second, {}).get("v") == 1 and watch.get(second, {}).get("s") == 0
+        added = lambda path, key: watch.get(path, {}).get(key, 0) - had.get(path, {}).get(key, 0)
+        check("quick skip stored as a skip", added(first, "s") == 1)
+        check("slow look stored, not a skip", added(second, "v") == 1 and added(second, "s") == 0
               and watch.get(second, {}).get("t", 0) >= 2.5)
 
         # --- leaving the mode is not a skip

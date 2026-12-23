@@ -369,6 +369,9 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.keyboard.press("Escape")
 
         # ---- phone ----
+        # Swipe and Grid deal at random and may have trashed both Loved files, the reward's source.
+        for path in ("Gamma/loved.jpg", "Gamma/loved2.jpg"):
+            moved(path, True, f"loved-{path}")
         phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         mp = phone.new_page()
         mp.on("pageerror", lambda e: errors.append(str(e)))
