@@ -37,7 +37,7 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Text on the big photo, measured on the pixels of 21 photos in 3 themes: at least 5.9:1.
 - Do not animate opacity on `.mode-panel`: it makes a stacking context and the control sheets end up under their own backdrop.
 
-## Viewfinder look, preview behind ?look=finder · as of 2026-12-23, not yet judged by the owner
+## Viewfinder look, preview behind ?look=finder · as of 2026-12-23, rejected by the owner, to be removed
 - Asked for the same day the picture-first look went live: "the design is trash". What was wrong: the overview was a streaming clone (3,000 px of shelves), modes wore pictures that said nothing about them, three ways to pick a mode, black pages before a timed mode starts.
 - Direction: a camera's screen. One picture in the shape of the mode, a strip for the mode, one big Start, words instead of icons beside it.
 - Camera apps were criticised for hiding modes behind a swipe and for swipes going the unexpected way, hence groups always in view, only the strip changes mode, and names can be tapped.
@@ -58,6 +58,17 @@ Python 3.14 stdlib server behind `tailscale serve`).
   browser-compat-data api/Element.json, bugzilla 1998566 · checked 2026-12-23
 - With the address bar on top, `env(safe-area-inset-bottom)` can be counted twice (open, unconfirmed): the strip caps it at 12 px.
   bugzilla 2057232 · checked 2026-12-23
+
+## Layout on a PC · as of 2026-12-23
+- Do not stretch the phone layout: spread-out content is harder to scan.
+  https://www.nngroup.com/articles/content-dispersion/ (2023-10-13) · checked 2026-12-23
+- Show shortcuts next to the action, quieter than its label.
+  https://www.nngroup.com/articles/ui-accelerators/ (2024-10-18) · checked 2026-12-23
+- Settings: one column up to about 1000 px, control on the right. Side navigation stays open from 1008 px.
+  https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings (2026-12-16), https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview (2026-10-02) · checked 2026-12-23
+- Targets at least 24 px.
+  https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html (2026-11-16) · checked 2026-12-23
+- Owner's verdict on five concept-heavy templates (colour tiles, big words, social feed, photo album, landscape): all rejected, wants "a bit simpler but still pretty".
 
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.
