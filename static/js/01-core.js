@@ -110,8 +110,11 @@ const DRAWER_MODES = [
   "dsimilar",
   "dfolders",
   "survivor",
+  "grip",
+  "fuse",
+  "verdict",
 ];
-const FOCUS_MODES = ["swipe", "toktinder", "escalation", "session", "mosaic", "feed", "mix", "dangerous", "dgrid", "djunk", "dsimilar", "dfolders", "survivor", "duel", "rediscover",
+const FOCUS_MODES = ["swipe", "toktinder", "escalation", "session", "mosaic", "feed", "mix", "dangerous", "dgrid", "djunk", "dsimilar", "dfolders", "survivor", "grip", "fuse", "verdict", "duel", "rediscover",
   "beat", "redlight", "dice", "ladder", "spotlight", "highlights"];
 // Spotlight picks a model (a top-level folder) and Survivor one folder,
 // instead of the folder tree.
@@ -149,6 +152,9 @@ const ALL_MODES = [
   "dsimilar",
   "dfolders",
   "survivor",
+  "grip",
+  "fuse",
+  "verdict",
   "mix",
 ];
 

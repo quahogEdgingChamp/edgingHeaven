@@ -1888,8 +1888,11 @@ body.focus-mode .stage-meta { display: none; }
   :is(.swipe-card, .stream-stage, .dangerous-card, .mosaic-stage, .feed-scroller) { width: auto; align-self: stretch; margin-inline: calc(-1 * var(--edge)); }
   /* The deck's buttons are one bar with no gaps, so a thumb cannot land between them. */
   :is(.swipe-actions, .dangerous-actions, .survivor-actions) { gap: 0; }
-  :is(.swipe-actions, .dangerous-actions, .survivor-actions) .deck-button + .deck-button { margin-left: -1px; }
+  :is(.swipe-actions, .dangerous-actions, .survivor-actions) .deck-button:not([hidden]) ~ .deck-button { margin-left: -1px; }
   .dangerous-footnote { display: none; }
+  .stake-board { column-gap: 16px; }
+  .stake-cell strong { font-size: 2.25rem; }
+  .stake-actions .deck-button:not(.delete, .keep) { flex: 1 1 0; }
   .stage-meta { padding: 34px 14px 12px; }
   .stage-meta h2 { font-size: 0.8125rem; }
   .swipe-actions .deck-button, .dangerous-actions .deck-button { max-width: none; min-height: 64px; }
@@ -2165,6 +2168,40 @@ body.immersive.idle .play-stage[data-hud="compact"] .play-hud { opacity: 0; }
 .play-stage:has(.play-empty:not([hidden])) .play-hud { display: none; }
 /* A Dice card takes the middle of the stage while it is up. */
 .play-stage:has(.dice-card:not([hidden])) .play-hud { opacity: 0; }
+
+/* ------------------------------------ Dangerous: Grip, Fuse and Verdict -- */
+/* A scoreboard, the picture as one big button, and nothing else while a
+   round runs. */
+.stake-board { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+.stake-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px 10px; }
+.stake-cell span { padding-bottom: 2px; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.stake-cell strong { font-family: var(--font-tight); font-stretch: 62%; font-size: 2.5rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 0.82; }
+.stake-bar { grid-column: 1 / -1; height: 6px; background: var(--surface-3); }
+.stake-bar i { display: block; width: 0; height: 100%; background: var(--text); transition: width 120ms linear; }
+.stake-bar.is-grip i { background: var(--g-danger); }
+/* What is left of a fuse: white cannot blow yet, red can. The cover grows
+   over it as it burns. */
+.stake-bar.is-fuse { background: linear-gradient(90deg, var(--text) 25%, var(--g-danger) 25%); }
+.stake-bar.is-fuse i { background: var(--surface-3); }
+/* Odds: the white part stays, the red part goes. */
+.stake-bar.is-verdict { background: var(--g-danger); }
+.stake-hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.8125rem; }
+.stake-pad {
+  position: absolute; inset: 0; z-index: 2; width: 100%; padding: 0; border: 0; background: transparent;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.stake-pad:focus-visible { outline-offset: -4px; }
+.stake-stage .ps-photo { transform: scale(var(--zoom, 1)); transition: opacity 160ms ease, filter 400ms ease, transform 600ms ease-out; }
+.stake-stage .play-hud {
+  top: auto; bottom: 0; transform: none; justify-items: start; gap: 8px; padding: 20px 16px 18px; text-align: left;
+}
+.stake-stage .play-cue { margin-left: -0.03em; }
+.stake-stage:is([data-stake="idle"], [data-stake="on"]) .play-hud { display: none; }
+/* The cue takes the corner the file name sits in. */
+.stake-stage:not([data-stake="idle"], [data-stake="on"]) .stage-meta { visibility: hidden; }
+.stake-stage:is([data-stake="won"], [data-stake="bluff"]) .play-hud { background: linear-gradient(transparent, rgba(0, 0, 0, 0.75) 45%); }
+.stake-actions .deck-button:not(.delete, .keep) { flex: 0 1 180px; }
+.stake-actions[hidden] { display: none; }
 
 /* Beat: the frame glows on every beat, harder on the one. */
 .beat-pulse { position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; opacity: 0; box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--keep) 75%, transparent), inset 0 0 60px color-mix(in srgb, var(--keep) 30%, transparent); }

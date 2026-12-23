@@ -4,9 +4,11 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-five modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+- Twenty-eight modes, grouped the same way in the sidebar, the overview and the phone mode picker:
   - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Mix`, `Rediscover`
-  - **Dangerous** (they delete files, red everywhere): `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders`
+  - **Dangerous** (red everywhere): `Grip`, `Fuse` and `Verdict` to play with one
+    file at stake; `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders` to
+    clean up
   - **Sit back:** `Escalation` (which now includes the old Stream mode), `Session`,
     `Beat`, `Red light`, `Dice`, `Mosaic`
   - **Your best:** `Ladder`, `Spotlight`, `Highlights`
@@ -472,11 +474,34 @@ have its database open. Bookmarks (`bookmarks.json`) and their preview pictures 
 ### Dangerous
 
 Its own section in the sidebar, red everywhere (sidebar, mode picker, overview,
-title), so a mode that deletes is never mistaken for one that only looks. All
-five have **Focus** (`F`, real fullscreen where the browser allows it; a phone
+title), so a mode that deletes is never mistaken for one that only looks. All of
+them have **Focus** (`F`, real fullscreen where the browser allows it; a phone
 held sideways goes full screen by itself), and their tools never fade there. Every
 mode here moves the **original file** into `<media folder>/.heaven-trash/<token>/media`
 and has Undo; nothing is erased until you empty the trash.
+
+**One file at stake: Grip, Fuse, Verdict.** Made to be played, not to clear out
+files. You see the file before anything starts (`Another` deals a new one, `Risk
+it` starts), and a round can cost at most that file.
+
+| Mode | The round | Keys |
+|---|---|---|
+| **Grip** | Hold anywhere on the picture to play; it climbs while you hold. Let go to rest, but rest runs out (the first 2 seconds of each are free). Hold for 4 minutes in total and it stays | `Space` hold |
+| **Fuse** | Light a fuse of hidden length. Tap out to bank the time and rest; burn through and it is gone. While the bar is white it cannot blow, red means it can. Each next fuse is a tenth shorter. Bank 4 minutes and it stays | `Space` light, tap out |
+| **Verdict** | A 10-minute session with others from the same model in between. Every edge (after 30 seconds of play) adds to the odds that it stays, 95% at most. At the end, hold for 3 seconds to find out | `Space` edge, hold for the verdict |
+
+`Enter` starts, `→` deals another file, `L` loves it, `U` undoes a loss. Under
+**Adjust**: three presets each, every length and odd, **what is at stake** (files you
+have not kept yet, Liked, or Loved; by default never something you kept) and what
+losing does (**Lose it**: trash, with Undo; **Only a bluff**: nothing is ever
+deleted). Grip and the verdict can be tapped instead of held.
+
+The numbers on screen are the real ones. Stop, leaving, locking, an open sheet, a
+clip that will not load or a touch the browser takes away never cost the file:
+time stands still, and the toy is off. A saved file counts as kept in the other
+Dangerous modes. Losing makes no sound and shows no effect.
+
+**Cleaning up.**
 
 | Mode | What you decide | Keys |
 |---|---|---|
@@ -585,6 +610,10 @@ undo, the end, keep and Love, cut again), rewards, the streak, that a delete is
 silent and draws nothing, and the toy against a mock Intiface server. It needs no media: a fake catalog,
 flat-colour pictures made by the test, and every trash/restore answered by the
 test itself: `python3 tests/browser_thrill.py` (needs Playwright and `websockets`).
+
+`tests/browser_stakes.py` plays Grip, Fuse and Verdict on a temporary copy of
+three test-library folders: won, lost, undone, bluffed, refused by the server, and
+above all what must not cost a file: `python3 tests/browser_stakes.py`.
 
 `tests/browser_live.py` checks using a download while it runs (files arriving
 without reshuffling, Arriving, Sort in Dangerous, Keep without rating, Drive full

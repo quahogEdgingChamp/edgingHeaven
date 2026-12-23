@@ -15,21 +15,22 @@ MODE_CARDS.push({ mode: "dangerous", name: "Swipe",
 const workspaceNames = { home: "Overview", duel: "Duel", rediscover: "Rediscover", swipe: "Photo deck", toktinder: "Video deck",
   escalation: "Escalation", session: "Session", gallery: "Gallery", ranked: "Collection",
   mosaic: "Mosaic", feed: "Feed", mix: "Mix", dangerous: "Swipe", dgrid: "Grid", djunk: "Junk", dsimilar: "Look-alikes",
-  dfolders: "Folders", survivor: "Survivor", beat: "Beat", redlight: "Red light", dice: "Dice",
+  dfolders: "Folders", survivor: "Survivor", grip: "Grip", fuse: "Fuse", verdict: "Verdict", beat: "Beat", redlight: "Red light", dice: "Dice",
   ladder: "Ladder", spotlight: "Spotlight", highlights: "Highlights", downloads: "Downloads",
   bookmarks: "Bookmarks", storage: "Storage", health: "Library health" };
 // One grouping for the sidebar, the overview and the mode picker. `key` names
 // the group's colour (data-group in styles.css).
 const MODE_GROUPS = [
   { key: "sort", label: "Sort & rate", modes: ["swipe", "toktinder", "feed", "mix", "rediscover"] },
-  // Everything that deletes lives here, red, away from the modes that only look.
-  { key: "danger", label: "Dangerous", modes: ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
+  // Everything that deletes lives here, red, away from the modes that only look:
+  // first the ones to play, then the ones that clean up.
+  { key: "danger", label: "Dangerous", modes: ["grip", "fuse", "verdict", "dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"] },
   { key: "watch", label: "Sit back", modes: ["escalation", "session", "beat", "redlight", "dice", "mosaic"] },
   { key: "best", label: "Your best", modes: ["ladder", "spotlight", "highlights"] },
   { key: "library", label: "Your library", modes: ["gallery", "ranked", "duel", "bookmarks", "downloads", "storage", "health"] },
 ];
 const workspaceEyebrows = { home: "Your library", duel: "Your library", rediscover: "Sort & rate", swipe: "Sort & rate", toktinder: "Sort & rate", feed: "Sort & rate", mix: "Sort & rate",
-  dangerous: "Dangerous", dgrid: "Dangerous", djunk: "Dangerous", dsimilar: "Dangerous", dfolders: "Dangerous", survivor: "Dangerous", mosaic: "Sit back", escalation: "Sit back", session: "Sit back",
+  dangerous: "Dangerous", dgrid: "Dangerous", djunk: "Dangerous", dsimilar: "Dangerous", dfolders: "Dangerous", survivor: "Dangerous", grip: "Dangerous", fuse: "Dangerous", verdict: "Dangerous", mosaic: "Sit back", escalation: "Sit back", session: "Sit back",
   beat: "Sit back", redlight: "Sit back", dice: "Sit back", ladder: "Your best", spotlight: "Your best", highlights: "Your best",
   gallery: "Your library", ranked: "Your library", downloads: "Your library",
   bookmarks: "Your library", storage: "Your library", health: "Your library" };

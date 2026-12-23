@@ -48,7 +48,7 @@ def check(label, condition, detail=""):
     passed.append(label)
 
 
-with tempfile.TemporaryDirectory(prefix="heaven-live-") as tmp:
+with tempfile.TemporaryDirectory(prefix="heaven-live-", ignore_cleanup_errors=True) as tmp:
     tmp = Path(tmp)
     folders = sorted(path for path in args.media_dir.iterdir() if path.is_dir())
     library_dir = tmp / "library"

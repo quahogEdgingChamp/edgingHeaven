@@ -45,3 +45,13 @@ Python 3.14 stdlib server behind `tailscale serve`).
   buffer.com/library/instagram-image-size · checked 2026-12-12
 - Picking photo vs clip per post by coin flip gave six photo posts in a row on an "even" mix in a test run; a credit counter with ±0.15 jitter spreads them.
   local test (tests/browser_mix.py) · checked 2026-12-12
+
+## Dangerous, one file at stake (49-stakes.js) · as of 2026-12-23
+- An uncertain reward motivates more than a certain one of the same size, so Fuse hides its length and Verdict ends on real odds.
+  Shen, Fishbach, Hsee 2015, https://www.chicagobooth.edu/review/uncertainty-can-improve-motivation · checked 2026-12-23
+- The "near miss" effect of slot machines did not replicate, so nothing here stages one: every limit and odd shown is the one used.
+  https://www.ualberta.ca/en/folio/2019/09/near-misses-on-slot-machines-may-not-encourage-continued-gambling-study.html (2019-09-24) · checked 2026-12-23
+- Start-stop works with rests of about 30 seconds, hence the 20-25 s rests and the 90 s Grip allowance.
+  https://www.healthline.com/health/healthy-sex/edging-orgasm-control (updated 2026-10-13) · checked 2026-12-23
+- No source found that putting a file at stake adds excitement: `unverified`, a design guess, which is why every length and odd can be changed and losing can be a bluff.
+- Holding on a phone: a transparent button over the picture with `touch-action: none`, `setPointerCapture` and a cancelled `contextmenu`; `pointercancel` counts as letting go, never as losing. Firefox also needs `preventDefault` on Space `keyup`, or it adds a click. Hold on a real Pixel 9a: `unverified`.

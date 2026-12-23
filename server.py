@@ -249,6 +249,28 @@ DEFAULT_SETTINGS = {
     "highlightsOrder": "shuffle",
     "highlightsRepeat": 1,
     "highlightsVolume": 0.5,
+    # Dangerous, one file at stake: Grip, Fuse and Verdict (49-stakes.js).
+    # What may be at stake, what losing does ("bluff" never deletes), and
+    # each mode's round.
+    "gripFolders": [],
+    "fuseFolders": [],
+    "verdictFolders": [],
+    "stakesPool": "open",
+    "stakesLoss": "trash",
+    "stakesKind": "all",
+    "stakesTap": False,
+    "stakesVolume": 0.4,
+    "gripMinutes": 4,
+    "gripRest": 90,
+    "gripClimb": 40,
+    "fuseMinutes": 4,
+    "fuseLongest": 90,
+    "fuseRest": 25,
+    "verdictMinutes": 10,
+    "verdictStart": 20,
+    "verdictPerEdge": 12,
+    "verdictRest": 20,
+    "verdictCompany": True,
     # Order: "random" (the balanced shuffle) or "smart" (scored picks, see
     # static/js/42-smart.js). Per mode, off by default.
     "swipeOrder": "random",
@@ -273,7 +295,8 @@ KEPT = {"like", "love"}
 MARKS_PER_FILE = 24
 MARK_MAX_SECONDS = 600
 SESSIONS_LIMIT = 1000
-SESSION_MODES = {"session", "beat", "redlight", "dice", "escalation", "ladder", "spotlight", "highlights"}
+SESSION_MODES = {"session", "beat", "redlight", "dice", "escalation", "ladder", "spotlight", "highlights",
+                 "grip", "fuse", "verdict"}
 # Watch signals (watch.json): events per POST, seconds counted per view, and
 # how much of a clip must have played to count as watched through.
 WATCH_BATCH_LIMIT = 200

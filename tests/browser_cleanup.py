@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-cleanup-") as tmp:
         nav = page.evaluate("""() => [...document.querySelectorAll('#workspaceLinks > *')]
           .map(n => n.classList.contains('nav-label') ? '#' + n.textContent : n.dataset.mode)""")
         at = nav.index("#Dangerous")
-        check("the sidebar has a Dangerous section with six modes", nav[at + 1:at + 7] == ["dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"], nav)
+        check("the sidebar has a Dangerous section: three to play, six to clean up", nav[at + 1:at + 10] == ["grip", "fuse", "verdict", "dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"], nav)
         check("Sort & rate no longer holds a deleting mode", "dangerous" not in nav[nav.index("#Sort & rate"):at], nav)
         red = page.evaluate("""() => {
           const probe = document.createElement('i'); probe.style.color = 'var(--g-danger)'; document.body.append(probe);
