@@ -2584,13 +2584,6 @@ body.immersive .sweep-actions .ghost-button { background: var(--glass); border-c
 }
 
 /* -------------------------------------------- Dangerous: the payoff -- */
-/* A deleted file burns or shreds where it was: a canvas over it, with room
-   around for flames and falling strips (40-thrill-fx.js), so the mode
-   underneath can move on at once. */
-.burn-ghost { position: fixed; z-index: 66; pointer-events: none; overflow: visible; contain: layout; }
-.burn-ghost .fx-canvas { position: absolute; display: block; }
-.dangerous-card.is-burnt > img, .dangerous-card.is-burnt > video { opacity: 0; }
-
 .thrill-combo {
   position: fixed; z-index: 67; left: 50%; top: 24%; transform: translateX(-50%);
   display: grid; justify-items: center; gap: 0; pointer-events: none; text-align: center;
@@ -2639,7 +2632,7 @@ body.immersive .sweep-actions .ghost-button { background: var(--glass); border-c
 .survivor-bar { flex: 0 1 200px; }
 .survivor-bar[hidden] { display: none; }
 .survivor-arena[hidden], .survivor-actions[hidden], .survivor-done[hidden] { display: none; }
-.survivor-arena .duel-side.lost { opacity: 0; transform: scale(0.9); }
+.survivor-arena .duel-side.lost { opacity: 0; }
 .survivor-arena .duel-side:disabled:not(.lost) { opacity: 1; cursor: default; }
 .survivor-crown {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: none;

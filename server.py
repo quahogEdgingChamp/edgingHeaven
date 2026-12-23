@@ -153,11 +153,8 @@ DEFAULT_SETTINGS = {
     "survivorKind": "photos",
     "survivorTarget": "half",
     "survivorLovedSafe": True,
-    # Every Dangerous mode: burn/shred and a sound (effects / off) on
-    # delete, a reward clip of Loved files every so many MB freed, and the toy
-    # driven by deletes/keeps. thrillSound was a bool once; the page maps it.
-    "thrillEffect": "burn",
-    "thrillSound": "effects",
+    # Every Dangerous mode: a reward clip of Loved files every so many MB
+    # freed, and the toy driven by deletes/keeps.
     "thrillBestStreak": 0,
     # Streaks (the purge streak above, the day streak in session stats) are
     # off until turned on in Settings or a Dangerous control center.

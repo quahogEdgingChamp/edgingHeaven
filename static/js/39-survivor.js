@@ -264,8 +264,8 @@ async function survivorFight(losers, winners) {
   const sides = survivorSides();
   const pair = [...survivor.pair];
   pair.forEach((item, index) => sides[index].classList.add(losers.includes(item) ? "lost" : "won"));
-  thrillBurn(pair.map((item, index) => (losers.includes(item) ? sides[index] : null)));
-  const settle = survivorWait(REDUCED_MOTION.matches ? 0 : 480);
+  // Just long enough to see which one stayed.
+  const settle = survivorWait(REDUCED_MOTION.matches ? 0 : 160);
   let saved = false;
   try {
     const result = losers.length ? await cleanupDelete(losers) : { trashed: [], failed: [], bytes: 0, library: state.currentMediaDirectory };
@@ -276,7 +276,7 @@ async function survivorFight(losers, winners) {
     survivor.arena = survivor.arena.filter((item) => !gone.has(item.path));
     survivor.freed += result.bytes || 0;
     cleanup.history.push({ mode: "survivor", trashed: result.trashed, kept: [], pair, winsBefore, bytes: result.bytes || 0, bothStay: !losers.length, library: result.library });
-    // Both stay is a keep for the toy and the sounds, not a saved keep.
+    // Both stay is a keep for the toy, not a saved keep.
     if (!losers.length) thrillCount("keep", 0, 2);
     saved = true;
   } catch (error) {
@@ -392,9 +392,6 @@ async function keepSurvivors(love) {
     }
     cleanup.history.push({ mode: "survivor", trashed: [], kept: list, pair: [], winsBefore: {}, loved, settle: true, library: state.currentMediaDirectory });
     survivor.settled = true;
-    const context = thrillAudio();
-    if (context) chime(context, [523.25, 659.25, 783.99, 1046.5, 1318.5], context.currentTime, 0.08, 0.14);
-    buzz([40, 30, 40, 30, 90]);
     if (loved.length) toast(`Kept ${plural(list.length, "survivor", "survivors")} and Loved the top ${loved.length}.`);
   } catch (error) {
     if (!(error instanceof LockedError)) toast(error.message);

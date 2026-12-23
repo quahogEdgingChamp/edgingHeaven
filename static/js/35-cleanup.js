@@ -668,7 +668,6 @@ async function commitSweep(mode) {
   const keep = page.filter((item) => !sweep.marked.has(item.path));
   cleanup.busy = true;
   syncSweepActions(mode);
-  if (state.canTrash) thrillBurn(doomed.map((item) => el(`${mode}Grid`).querySelector(`.sweep-tile[data-path="${CSS.escape(item.path)}"]`)));
   try {
     const result = doomed.length ? await cleanupDelete(doomed) : { trashed: [], failed: [], library: state.currentMediaDirectory };
     await cleanupKeep(keep);
@@ -678,7 +677,6 @@ async function commitSweep(mode) {
     sweep.marked.clear();
     sweep.cursor = 0;
     if (result.failed.length) toast(`${plural(result.failed.length, "file", "files")} could not be deleted: ${result.failed[0].error}`, 8000);
-    haptic();
   } catch (error) {
     if (!(error instanceof LockedError)) toast(error.message || "Could not save. Nothing on this page changed.");
   } finally {
@@ -1132,7 +1130,6 @@ async function commitSet(keepAll = false) {
   const keep = set.items.filter((item) => !doomed.includes(item));
   cleanup.busy = true;
   syncSimilarActions();
-  if (state.canTrash) thrillBurn(doomed.map((item) => el("dsimilarGrid").querySelector(`.sweep-tile[data-path="${CSS.escape(item.path)}"]`)));
   try {
     const result = doomed.length ? await cleanupDelete(doomed) : { trashed: [], failed: [], library: state.currentMediaDirectory };
     await cleanupKeep(keep);
@@ -1140,7 +1137,6 @@ async function commitSet(keepAll = false) {
     similar.sets.splice(similar.index, 1);
     if (result.failed.length) toast(`${plural(result.failed.length, "file", "files")} could not be deleted: ${result.failed[0].error}`, 8000);
     pickSetDefaults();
-    haptic();
   } catch (error) {
     if (!(error instanceof LockedError)) toast(error.message || "Could not save. Nothing in this set changed.");
   } finally {
@@ -1323,7 +1319,6 @@ async function deleteFolder() {
   if (!window.confirm(`Delete all ${plural(group.items.length, "file", "files")} in “${where}” (${formatBytes(group.bytes)})?${warning} They go to the trash; Undo brings them back until you empty it.`)) return;
   cleanup.busy = true;
   syncFolderActions();
-  if (state.canTrash) thrillBurn([...el("dfoldersGrid").querySelectorAll(".sweep-tile")]);
   const button = el("dfoldersDelete").querySelector("span");
   try {
     const result = await cleanupDelete(group.items, (done, total) => {

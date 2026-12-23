@@ -508,7 +508,7 @@ and has Undo; nothing is erased until you empty the trash.
   wins, from two up, no tie) gets a crown. Its run lives in the page: leaving and
   coming back resumes it, and changing folder, Media or the target starts over
 - **The payoff** (the same three sections in every Dangerous control center,
-  shared by all six modes; `static/js/38-thrill.js`, looks and sounds in `40-thrill-fx.js`):
+  shared by all six modes; `static/js/38-thrill.js`):
   - **Rewards**: every 250 MB / 500 MB (default) / 1 GB / 2 GB freed this visit
     earns a 15 s / 30 s / 1 min clip of your Loved files: marked moments first,
     then Loved clips from a random point, then Loved photos (liked ones if
@@ -518,14 +518,10 @@ and has Undo; nothing is erased until you empty the trash.
     twice; changing the rate counts from that moment. With **Play a reward as
     soon as it is earned** off, or when several are earned at once, a **Reward**
     button waits in the tool bar (`R`). During Blitz it waits for the end
-  - **Feedback**: a deleted file **burns** (a ragged burn line with flames,
-    char and embers) or **shreds** (torn strips that fall away), or goes plain,
-    where it was. With **Streaks** on (off by default; here or Settings →
-    Streaks), deletes close together build a **purge streak** (×N on screen,
-    bigger at 5, 10, 25, …; a keep keeps it alive, Undo takes it down). Sound:
-    **Effects** (whoosh and crackle, or a shredder) or **Silent**;
-    picking one plays a sample. Phones also buzz. The best streak is saved.
-    Reduced motion skips the effects
+  - **Streaks** (off by default; here or Settings → Streaks): deletes close
+    together build a **purge streak** (×N on screen, bigger at 5, 10, 25, …; a
+    keep keeps it alive, Undo takes it down). The best streak is saved
+  - A file that goes to the trash just goes: no burn, sound or buzz
   - **Toy** (Intiface, see Settings): `Deletes` pushes the toy up one step per file
     and each keep brings it down; `Keeps` the other way round; `Off` leaves it.
     Step 5–25%. **Toy stops if you wait more than 3 s** makes it stop between
@@ -582,8 +578,8 @@ and the same Grid page against a server without the batch endpoints:
 `python3 tests/browser_cleanup.py`.
 
 `tests/browser_thrill.py` checks Survivor (pairing, picks, both stay / both go,
-undo, the end, keep and Love, cut again), rewards, the streak, burn and shred,
-and the toy against a mock Intiface server. It needs no media: a fake catalog,
+undo, the end, keep and Love, cut again), rewards, the streak, that a delete is
+silent and draws nothing, and the toy against a mock Intiface server. It needs no media: a fake catalog,
 flat-colour pictures made by the test, and every trash/restore answered by the
 test itself: `python3 tests/browser_thrill.py` (needs Playwright and `websockets`).
 
@@ -647,6 +643,7 @@ drag-to-close sheets, preview swipes and the landscape-phone layout.
 
 ```bash
 python3 tests/browser_design.py
+# faster, in parallel: --part 1/3, --part 2/3, --part 3/3 (part 1 has the non-layout checks)
 ```
 
 `BROWSER_EXECUTABLE` can point to an existing Chromium binary. Optional
