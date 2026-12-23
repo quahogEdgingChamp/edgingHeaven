@@ -14,7 +14,9 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23b7ecd3'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%23102e29'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=20" />
+    <link rel="stylesheet" href="/styles.css?v=21" />
+    <!-- Preview of the viewfinder look: add ?look=finder to the address. Nothing changes without it. -->
+    <script>const finderLook = new URLSearchParams(location.search).get("look") === "finder"; if (finderLook) document.documentElement.classList.add("finder");</script>
     <script src="/js/00-font.js?v=20"></script>
   </head>
   <body data-mode="home">
@@ -2582,10 +2584,11 @@
     <script src="/js/43-twitter.js?v=20" defer></script>
     <script src="/js/44-storage.js?v=20" defer></script>
     <script src="/js/45-health.js?v=20" defer></script>
-    <script src="/js/46-bottomnav.js?v=20" defer></script>
+    <script src="/js/46-bottomnav.js?v=21" defer></script>
     <script src="/js/47-mix.js?v=20" defer></script>
     <script src="/js/48-mixstories.js?v=20" defer></script>
     <script src="/js/49-stakes.js?v=20" defer></script>
-    <script src="/js/50-home.js?v=20" defer></script>
+    <script src="/js/50-home.js?v=21" defer></script>
+    <script src="/js/51-finder.js?v=1" defer></script>
   </body>
 </html>
