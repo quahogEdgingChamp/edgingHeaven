@@ -12,11 +12,11 @@
    ========================================================================== */
 
 const BOTTOM_NAV = [
-  { key: "home", group: "sort", label: "Overview", icon: "i-home" },
-  { key: "sort", group: "sort", label: "Sort", icon: "i-check", groups: ["Sort & rate"] },
-  { key: "dangerous", group: "danger", label: "Dangerous", icon: "i-trash", groups: ["Dangerous"] },
-  { key: "watch", group: "watch", label: "Watch", icon: "i-play", groups: ["Sit back", "Your best"] },
-  { key: "library", group: "library", label: "Library", icon: "i-folder", groups: ["Your library"] },
+  { key: "home", label: "Overview", icon: "i-home" },
+  { key: "sort", label: "Sort", icon: "i-check", groups: ["Sort & rate"] },
+  { key: "dangerous", label: "Dangerous", icon: "i-trash", groups: ["Dangerous"] },
+  { key: "watch", label: "Watch", icon: "i-play", groups: ["Sit back", "Your best"] },
+  { key: "library", label: "Library", icon: "i-folder", groups: ["Your library"] },
 ];
 
 function bottomNavKey(mode) {
@@ -39,7 +39,6 @@ function setupBottomNav() {
     button.type = "button";
     button.className = "bottom-nav-item";
     button.dataset.nav = entry.key;
-    button.dataset.group = entry.group;
     button.innerHTML = `<span class="bottom-nav-pill"><svg aria-hidden="true"><use href="#${entry.icon}"/></svg></span><span class="bottom-nav-label"></span>`;
     button.querySelector(".bottom-nav-label").textContent = entry.label;
     button.addEventListener("click", () => {

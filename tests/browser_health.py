@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
         nav = pg.eval_on_selector_all("#workspaceLinks .workspace-link", "els => els.map(e => e.dataset.mode)")
         check("in the sidebar, after Storage", nav[nav.index("storage") + 1] == "health", nav)
         card = pg.locator('.home-mode[data-mode="health"]')
-        check("an overview card", card.count() == 1 and "Library health" in card.text_content(), card.text_content() if card.count() else None)
+        check("an overview card", card.count() == 1 and "Library health" in card.inner_text(), card.inner_text() if card.count() else None)
 
         pg.click('#workspaceLinks .workspace-link[data-mode="health"]')
         check("titled Library health, Your library", pg.text_content("#workspaceTitle") == "Library health"

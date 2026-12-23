@@ -90,8 +90,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-stakes-", ignore_cleanup_errors=
 
         # ---- the shell knows them
         for name in ("Grip", "Fuse", "Verdict"):
-            card = page.locator(f'.home-group[data-group="danger"] .home-mode[data-mode="{name.lower()}"]')
-            check(f"{name} is on the overview, under Dangerous", card.count() == 1 and name in card.text_content())
+            card = page.locator(f'.home-mode[data-mode="{name.lower()}"]')
+            check(f"{name} is on the overview", card.count() == 1 and name in card.text_content())
 
         # ---- looking costs nothing
         deal("grip")

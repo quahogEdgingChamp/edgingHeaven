@@ -85,9 +85,6 @@ class HTTPCase(LibraryCase):
         (static / "js").mkdir(parents=True)
         (static / "index.html").write_text("<!doctype html>")
         (static / "js" / "01-core.js").write_text("// page")
-        (static / "fonts").mkdir()
-        (static / "fonts" / "archivo.woff2").write_bytes(b"wOF2" + bytes(4000))
-        (static / "fonts" / "OFL.txt").write_text("license")
         patcher = mock.patch.object(server, "STATIC_DIR", static)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -121,16 +118,6 @@ class HTTPCase(LibraryCase):
 
 
 class LockTests(HTTPCase):
-    def test_the_font_is_served_even_when_locked_and_nothing_else_in_its_folder(self):
-        self.call("/api/lock/set", {"pin": "2468"})
-        status, headers, body = self.call("/fonts/archivo.woff2")
-        self.assertEqual((status, headers["Content-Type"], len(body)), (200, "font/woff2", 4004))
-        self.assertNotIn("Content-Encoding", headers)
-        self.assertIn("max-age=31536000", headers["Cache-Control"])
-        self.assertNotEqual(self.call("/fonts/OFL.txt")[0], 200)
-        self.assertNotEqual(self.call("/fonts/../js/01-core.js.woff2")[0], 200)
-        self.assertNotEqual(self.call("/fonts/%2e%2e/server.woff2")[0], 200)
-
     def test_everything_is_open_without_a_pin(self):
         self.assertEqual(self.call("/api/state")[0], 200)
         status, _, body = self.call("/api/lock")

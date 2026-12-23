@@ -322,7 +322,6 @@ LOCK_FREE_ATTEMPTS = 5
 # Reachable without unlocking: the page itself, so it can show the PIN pad.
 PUBLIC_PATHS = {"/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/api/lock", "/api/unlock"}
 STATIC_JS_RE = re.compile(r"/js/[0-9a-z-]+\.js")
-STATIC_FONT_RE = re.compile(r"/fonts/[0-9a-z-]+\.woff2")
 FEATURES = ["love", "marks", "sessions", "lock", "simp", "bookmarks", "additions", "dangerousKept", "cleanup", "modelReset", "smart", "health"]
 # Downloads (simpjobs.py): /api/simp/jobs/<id>/log and /api/simp/jobs/<id>/cancel.
 SIMP_JOB_RE = re.compile(r"/api/simp/jobs/([a-f0-9]{12})/(log|cancel|arrivals)")
@@ -343,11 +342,11 @@ MANIFEST = {
     "short_name": "Heaven",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#000000",
-    "theme_color": "#000000",
+    "background_color": "#0b131a",
+    "theme_color": "#0b131a",
     "icons": [
         {
-            "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M8 5h6v9h4V5h6v22h-6v-9h-4v9H8z' fill='%23f4efe6'/%3E%3C/svg%3E",
+            "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%239fe7c8'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%230d2a24'/%3E%3C/svg%3E",
             "sizes": "any",
             "type": "image/svg+xml",
         }
@@ -2024,8 +2023,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         return not library.lock_enabled() or library.token_valid(self._session_token())
 
     def _allowed(self, path: str) -> bool:
-        return (path in PUBLIC_PATHS or bool(STATIC_JS_RE.fullmatch(path))
-                or bool(STATIC_FONT_RE.fullmatch(path)) or self._unlocked())
+        return path in PUBLIC_PATHS or bool(STATIC_JS_RE.fullmatch(path)) or self._unlocked()
 
     def _send_locked(self):
         self._send_json({"error": "Locked. Enter the PIN.", "locked": True}, HTTPStatus.UNAUTHORIZED)
@@ -2305,9 +2303,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         }
         if path in static_routes:
             return STATIC_DIR / static_routes[path]
-        # The page's scripts and font: plain names only, so nothing outside
-        # static/js and static/fonts.
-        if STATIC_JS_RE.fullmatch(path) or STATIC_FONT_RE.fullmatch(path):
+        # The page's scripts: plain names only, so nothing outside static/js.
+        if STATIC_JS_RE.fullmatch(path):
             return STATIC_DIR / path.lstrip("/")
         return None
 
@@ -2620,9 +2617,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             content_type = f"{content_type}; charset=utf-8"
 
         encoding = None
-        # A woff2 is already compressed.
-        font = path.suffix == ".woff2"
-        if len(body) > 1024 and not font and self._accepts_gzip():
+        if len(body) > 1024 and self._accepts_gzip():
             body = gzip.compress(body, 6)
             encoding = "gzip"
 
@@ -2634,8 +2629,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         # "no-cache" means "you may keep a copy, but ask me before using it".
         # Without it a phone can sit on a stale index.html/styles.css for days.
-        # The font only changes with its file name.
-        self.send_header("Cache-Control", "public, max-age=31536000" if font else "no-cache")
+        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         if send_body:
             self.wfile.write(body)

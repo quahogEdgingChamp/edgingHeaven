@@ -381,10 +381,9 @@ function renderModeLauncher() {
   });
   shortcuts.append(home, settings);
   grid.append(shortcuts);
-  MODE_GROUPS.forEach(({ key: group, label, modes }) => {
+  MODE_GROUPS.forEach(({ label, modes }) => {
     const heading = document.createElement("p");
     heading.className = "launcher-group";
-    heading.dataset.group = group;
     heading.textContent = label;
     grid.append(heading);
     modes.forEach((mode) => {
@@ -393,8 +392,8 @@ function renderModeLauncher() {
       button.type = "button";
       button.className = "launcher-card";
       button.dataset.mode = card.mode;
-      button.dataset.group = group;
       button.classList.toggle("active", card.mode === state.currentMode);
+      button.innerHTML = modeIcon(card);
       const key = document.createElement("kbd");
       key.textContent = modeKey(card.mode);
       const name = document.createElement("strong");
