@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-live-", ignore_cleanup_errors=Tr
         # ---- Dangerous is red wherever you can enter it
         red = page.evaluate("""() => {
           const danger = getComputedStyle(document.body).getPropertyValue('--danger').trim();
-          const link = getComputedStyle(document.querySelector('.workspace-link[data-mode="dangerous"]')).color;
+          const link = getComputedStyle(document.querySelector('.nav-group[data-group="Dangerous"]')).color;
           const probe = document.createElement('i'); probe.style.color = danger; document.body.append(probe);
           const want = getComputedStyle(probe).color; probe.remove();
           return {link, want};

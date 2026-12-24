@@ -79,7 +79,7 @@ function groupStories(pool) {
   return models.slice(0, STORY_BUBBLES);
 }
 
-/* ---- avatars: initials on a colour from the name, no image ---- */
+/* ---- avatars: initials on a colour from the name, the model's cover on top ---- */
 
 function storyInitials(name) {
   const words = name.split(/[\s_\-.]+|(?<=[a-z])(?=[A-Z0-9])/).filter(Boolean);
@@ -96,7 +96,7 @@ function storyHue(name) {
 function paintAvatar(node, name) {
   node.textContent = storyInitials(name);
   node.style.setProperty("--hue", String(storyHue(name)));
-  if (finderLook) faceFor(node, name);
+  faceFor(node, name);
 }
 
 /* ---- the row ---- */

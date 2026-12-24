@@ -90,18 +90,18 @@ with tempfile.TemporaryDirectory(prefix="heaven-cleanup-") as tmp:
         page.wait_for_function(f"state.library.images.some(i => i.path === {json.dumps(copy)})")
 
         # ---- the section
-        nav = page.evaluate("""() => [...document.querySelectorAll('#workspaceLinks > *')]
-          .map(n => n.classList.contains('nav-label') ? '#' + n.textContent : n.dataset.mode)""")
+        nav = page.evaluate("""() => [...document.querySelectorAll('#homeModes .mode-group')]
+          .flatMap(g => ['#' + g.dataset.group, ...[...g.querySelectorAll('.mode-link')].map(n => n.dataset.mode)])""")
         at = nav.index("#Dangerous")
-        check("the sidebar has a Dangerous section: three to play, six to clean up", nav[at + 1:at + 10] == ["grip", "fuse", "verdict", "dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"], nav)
+        check("the mode list has a Dangerous section: three to play, six to clean up", nav[at + 1:at + 10] == ["grip", "fuse", "verdict", "dangerous", "survivor", "dgrid", "djunk", "dsimilar", "dfolders"], nav)
         check("Sort & rate no longer holds a deleting mode", "dangerous" not in nav[nav.index("#Sort & rate"):at], nav)
         red = page.evaluate("""() => {
           const probe = document.createElement('i'); probe.style.color = 'var(--danger)'; document.body.append(probe);
           const want = getComputedStyle(probe).color; probe.remove();
-          return ['dangerous', 'dgrid', 'djunk', 'dsimilar', 'dfolders'].every(m =>
-            getComputedStyle(document.querySelector(`.workspace-link[data-mode="${m}"]`)).color === want);
+          return ['#homeModes .mode-group[data-group="Dangerous"] h3', '.nav-group[data-group="Dangerous"]'].every(s =>
+            getComputedStyle(document.querySelector(s)).color === want);
         }""")
-        check("every Dangerous entry is red", red)
+        check("the Dangerous group is red in the header and the list", red)
 
         # ---- Grid: mark two, the other ten are kept, Undo brings all back
         page.evaluate("() => setMode('dgrid')")
@@ -307,7 +307,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-cleanup-") as tmp:
               const opens = [...document.querySelectorAll(`#${mode}Grid .sweep-open`)].map(b => b.getBoundingClientRect());
               const covered = opens.some(o => o.top < bar.bottom && o.bottom > bar.top && o.left < bar.right && o.right > bar.left);
               return { immersive: document.body.classList.contains('immersive'),
-                       nav: getComputedStyle(document.querySelector('.workspace-nav')).display,
+                       nav: getComputedStyle(document.querySelector('.app-head')).display,
                        covered, tiles: opens.length,
                        overflow: document.documentElement.scrollWidth > innerWidth };
             }""", mode)

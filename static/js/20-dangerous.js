@@ -186,8 +186,8 @@ function syncDangerousEmpty() {
   const left = state.settings.dangerousHideKept ? dangerousPool().length : 0;
   el("dangerousEmpty").querySelector("h2").textContent = left ? "End of this deal." : "All sorted.";
   el("dangerousEmpty").querySelector("p").textContent = left
-    ? `${plural(left, "file is", "files are")} still unsorted (skipped, not kept or deleted). Shuffle under Adjust deals ${left === 1 ? "it" : "them"} again; so does coming back to Swipe.`
-    : "Everything this deck takes in is kept or deleted. Change Media or folders under Adjust to go on.";
+    ? `${plural(left, "file is", "files are")} still unsorted (skipped, not kept or deleted). Shuffle under Options deals ${left === 1 ? "it" : "them"} again; so does coming back to Swipe.`
+    : "Everything this deck takes in is kept or deleted. Change Media or folders under Options to go on.";
 }
 
 /* The video gets its own transport instead of native controls: the browser's

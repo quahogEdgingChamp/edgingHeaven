@@ -302,7 +302,7 @@ function renderRankedFolders() {
     });
 
     entry.append(rank, body, jump);
-    if (finderLook) faceFor(entry, row.model);
+    faceFor(rank, row.model);
     controls.rankedFolders.appendChild(entry);
   });
 }

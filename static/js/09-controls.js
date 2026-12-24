@@ -361,69 +361,16 @@ function countOf(key) {
 }
 
 function renderModeLauncher() {
-  const grid = controls.launcherGrid;
-  grid.innerHTML = "";
-
-  const shortcuts = document.createElement("div");
-  shortcuts.className = "launcher-home";
-  const home = document.createElement("button");
-  home.className = "ghost-button small-button";
-  home.innerHTML = '<svg aria-hidden="true"><use href="#i-home"/></svg>Overview';
-  home.addEventListener("click", () => { setMode("home"); closeModeLauncher(); });
-  const settings = document.createElement("button");
-  settings.className = "ghost-button small-button";
-  settings.innerHTML = '<svg aria-hidden="true"><use href="#i-gear"/></svg>Settings';
-  settings.addEventListener("click", () => {
-    closeModeLauncher();
-    state.themePanelVisible = true;
-    state.setupVisible = false;
-    syncLibraryChrome();
-  });
-  shortcuts.append(home, settings);
-  grid.append(shortcuts);
-  MODE_GROUPS.forEach(({ label, modes }) => {
-    const heading = document.createElement("p");
-    heading.className = "launcher-group";
-    heading.textContent = label;
-    grid.append(heading);
-    modes.forEach((mode) => {
-      const card = MODE_CARDS.find((entry) => entry.mode === mode);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "launcher-card";
-      button.dataset.mode = card.mode;
-      button.classList.toggle("active", card.mode === state.currentMode);
-      button.innerHTML = modeIcon(card);
-      const key = document.createElement("kbd");
-      key.textContent = modeKey(card.mode);
-      const name = document.createElement("strong");
-      name.textContent = card.name;
-      const blurb = document.createElement("span");
-      blurb.className = "launcher-blurb";
-      blurb.textContent = card.blurb;
-      const stat = document.createElement("span");
-      stat.className = "launcher-stat";
-      stat.textContent = card.stat();
-      button.append(cover(modeCover(card.mode)), key, name, blurb, stat);
-      button.addEventListener("click", () => {
-        setMode(card.mode);
-        closeModeLauncher();
-      });
-      grid.appendChild(button);
-    });
-  });
-
-  const total = countOf("images") + countOf("videos");
-  controls.launcherMeta.textContent = total
-    ? `${total.toLocaleString()} files — ${countOf("liked").toLocaleString()} kept`
-    : "";
+  controls.launcherGrid.replaceChildren(...modeIndex());
+  el("launcherSearch").value = "";
+  filterModeList();
 }
 
-function openModeLauncher() {
+function openModeLauncher(searching = false) {
   if (!state.libraryReady) {
     return;
   }
-  closeDrawers();
+  if (!drawerIsDocked()) closeDrawers();
   state.launcherOpener = document.activeElement;
   renderModeLauncher();
   controls.modeLauncher.hidden = false;
@@ -433,7 +380,8 @@ function openModeLauncher() {
   syncModeMenuButton();
   // preventScroll matters: focusing the active card otherwise scrolls the
   // sheet down to it and hides its own header, Close button and all.
-  (controls.launcherGrid.querySelector(".launcher-card.active") || controls.launcherClose).focus({ preventScroll: true });
+  const first = searching === true ? el("launcherSearch") : controls.launcherGrid.querySelector(".mode-link.active") || controls.launcherClose;
+  first.focus({ preventScroll: true });
 }
 
 function closeModeLauncher() {

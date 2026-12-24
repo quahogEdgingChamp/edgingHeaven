@@ -239,6 +239,7 @@ async function syncPinCard() {
   el("pinSave").textContent = status.enabled ? "Change PIN" : "Set PIN";
   el("pinRemove").hidden = !status.enabled;
   el("pinLockNow").hidden = !status.enabled;
+  el("navLock").hidden = !status.enabled;
 }
 
 async function savePin(remove = false) {

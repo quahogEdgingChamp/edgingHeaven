@@ -367,6 +367,5 @@ function syncCountsFromLibrary() {
     disliked: allItems.filter((item) => item.rating === "dislike").length,
     unrated: allItems.filter((item) => !item.rating).length,
   };
-  syncCounts();
 }
 

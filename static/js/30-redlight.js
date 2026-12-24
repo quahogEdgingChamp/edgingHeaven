@@ -156,7 +156,7 @@ function syncRedlightHud() {
 
 function startRedlight() {
   if (!playPool("redlight", state.settings.redlightKind).length) {
-    toast("Nothing to show. Widen the folders or Show under Adjust.");
+    toast("Nothing to show. Widen the folders or Show under Options.");
     return;
   }
   audioContext();

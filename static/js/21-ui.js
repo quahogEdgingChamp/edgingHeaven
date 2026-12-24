@@ -93,6 +93,7 @@ function setupPanelAccessibility() {
       drawer.inert = !open;
       if (open === wasOpen) return;
       wasOpen = open;
+      if (drawerIsDocked()) return;
       if (open) { previousFocus = document.activeElement; drawer.querySelector(".drawer-header button")?.focus({ preventScroll: true }); }
       else if (previousFocus?.getClientRects().length) previousFocus.focus({ preventScroll: true });
     }).observe(drawer, { attributes: true, attributeFilter: ["aria-hidden"] });
@@ -142,5 +143,5 @@ function playFavorites(mode) {
   if (mode === "feed") state.feed.dirty = true;
   queueSettingsSave();
   setMode(mode);
-  toast(`${workspaceNames[mode]} is showing only what you kept. Change it under Adjust → Show.`);
+  toast(`${workspaceNames[mode]} is showing only what you kept. Change it under Options → Show.`);
 }

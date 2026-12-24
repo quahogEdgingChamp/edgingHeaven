@@ -231,8 +231,8 @@ function syncSurvivorEmpty() {
   const count = survivor.arena.length;
   el("survivorEmptyTitle").textContent = folder === null ? "Nothing to fight." : "Already small enough.";
   el("survivorEmptyText").textContent = folder === null
-    ? "Survivor needs a folder with at least two files of the chosen kind. Change Media under Adjust, or switch off Loved files sit out."
-    : `${folderLabel(folder) || "This folder"} has ${plural(count, "file", "files")} in the fight, which is already at your target. Pick a bigger folder or a smaller target under Adjust.`;
+    ? "Survivor needs a folder with at least two files of the chosen kind. Change Media under Options, or switch off Loved files sit out."
+    : `${folderLabel(folder) || "This folder"} has ${plural(count, "file", "files")} in the fight, which is already at your target. Pick a bigger folder or a smaller target under Options.`;
 }
 
 function syncSurvivorActions() {
@@ -344,7 +344,7 @@ function renderSurvivorDone() {
   const deleted = survivor.start - list.length;
   el("survivorDoneTitle").textContent = survivor.settled ? "Survivors kept." : `${plural(list.length, "survivor", "survivors")}.`;
   el("survivorDoneText").textContent = survivor.settled
-    ? "They will not come up again in the other Dangerous modes while Hide kept is on. Cut again, or pick another folder under Adjust."
+    ? "They will not come up again in the other Dangerous modes while Hide kept is on. Cut again, or pick another folder under Options."
     : `${plural(deleted, "file", "files")} lost and went to the trash${survivor.freed ? `, ${formatBytes(survivor.freed)} freed` : ""}. Keep the survivors so the other Dangerous modes skip them, or cut again.`;
   el("survivorKeepAll").querySelector("span").textContent = `Keep all ${list.length.toLocaleString()}`;
   el("survivorCutAgain").querySelector("span").textContent = `Cut to ${nextCutTarget().toLocaleString()}`;

@@ -60,6 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         browser = pw.chromium.launch(executable_path=os.environ.get("BROWSER_EXECUTABLE"),
                                      args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
         ctx = browser.new_context(viewport={"width": 1400, "height": 900}, reduced_motion="reduce")
+        # The options panel closed, as someone who prefers the whole picture has it.
+        ctx.add_init_script("localStorage.setItem('heaven-panel', 'closed')")
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(url)

@@ -167,6 +167,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("BROWSER_EXECUTABLE") or None)
         context = browser.new_context(viewport={"width": 1280, "height": 860})
+        # The options panel closed, as someone who prefers the whole picture has it.
+        context.add_init_script("localStorage.setItem('heaven-panel', 'closed')")
         page = context.new_page()
         page.add_init_script(f"({WATCH_NOISE})()")
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -182,16 +184,21 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.wait_for_function("() => state.library && state.library.images && state.library.images.length > 0")
         page.evaluate("() => { state.audioUnlocked = false; }")
 
+        def go(mode):
+            # Any mode is two clicks away: its group in the header, then its name.
+            page.click('.nav-group[data-group="Dangerous"]')
+            page.click(f'#launcherGrid [data-mode="{mode}"]')
+
         # ---- the shell knows Survivor ----
-        nav = page.eval_on_selector_all("#workspaceLinks .workspace-link", "els => els.map(e => e.dataset.mode)")
-        check("Survivor is in the sidebar after Swipe", nav[nav.index("dangerous") + 1] == "survivor", nav)
-        check("Survivor link is red like Dangerous", page.eval_on_selector('.workspace-link[data-mode="survivor"]', "e => getComputedStyle(e).color") == page.eval_on_selector('.workspace-link[data-mode="dangerous"]', "e => getComputedStyle(e).color"))
+        nav = page.eval_on_selector_all("#homeModes .mode-link", "els => els.map(e => e.dataset.mode)")
+        check("Survivor is in the mode list after Swipe", nav[nav.index("dangerous") + 1] == "survivor", nav)
+        check("Survivor is in the Dangerous group", page.locator('#homeModes .mode-group[data-group="Dangerous"] [data-mode="survivor"]').count() == 1)
         sections = page.evaluate("() => DANGEROUS_MODES.map(m => document.querySelectorAll(`#${m}Drawer [data-setting=rewardEveryMb]`).length)")
         check("Rewards section in all six Dangerous drawers", sections == [1] * 6, sections)
         check("Survivor drawer has no folder-tree tab", page.locator("#survivorFolderPanel").count() == 0)
 
         # ---- Survivor ----
-        page.click('.workspace-link[data-mode="survivor"]')
+        go("survivor")
         page.wait_for_selector("#survivorArena:not([hidden])")
         check("Biggest model chosen by default", page.text_content("#survivorModel") == "Alpha")
         status = page.text_content("#survivorStatus")
@@ -312,7 +319,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         level = page.evaluate("() => thrill.toyLevel")
         check("A delete pushes the toy up one step", abs(level - 0.1) < 1e-9, level)
         check("Intiface got the level (scaled by Max intensity 70%)", 0.07 in toy_levels, toy_levels[-5:])
-        page.click('.workspace-link[data-mode="dangerous"]')
+        go("dangerous")
         page.wait_for_selector("#dangerousImage:not([hidden])")
         page.wait_for_function("() => el('dangerousImage').complete && el('dangerousImage').naturalWidth")
         page.keyboard.press("ArrowRight")  # keep
@@ -329,9 +336,9 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         page.wait_for_function("() => !dangerous.busy")
         check("Next decision resumes at half, plus a step", abs(page.evaluate("() => thrill.toyLevel") - 0.15) < 1e-9, page.evaluate("() => thrill.toyLevel"))
         page.evaluate("() => { state.settings.toyCleanupHurry = false; state.settings.toyCleanup = 'delete'; queueSettingsSave(); }"); page.wait_for_timeout(400)
-        page.click('.workspace-link[data-mode="dgrid"]')
+        go("dgrid")
         page.wait_for_timeout(300)
-        page.click('.workspace-link[data-mode="dangerous"]')
+        go("dangerous")
         check("Leaving the mode stopped the toy (quietAllModes)", 0 in toy_levels)
 
         # ---- Swipe: a delete is silent and plain ----
@@ -346,7 +353,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         check("No burn, shred or sound setting is left in any drawer", page.locator('[data-setting="thrillEffect"], [data-setting="thrillSound"]').count() == 0)
 
         # ---- Grid: marked tiles go on commit ----
-        page.click('.workspace-link[data-mode="dgrid"]')
+        go("dgrid")
         page.wait_for_selector("#dgridGrid .sweep-tile")
         page.wait_for_function("() => [...document.querySelectorAll('#dgridGrid img')].slice(0, 3).every(i => i.complete && i.naturalWidth)")
         tiles = page.locator("#dgridGrid .sweep-tile .sweep-hit")
@@ -357,7 +364,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-thrill-") as tmp:
         check("Grid: marked tiles just go, no effect, no sound", quiet_delete(page), page.evaluate(QUIET_STATE))
 
         # ---- settings: shared across drawers, saved on the server ----
-        page.click("#dgridDrawerToggle")
+        check("The options opened in Survivor are open here too", page.evaluate("() => state.activeDrawer") == "dgrid")
         page.click('#dgridDrawer [data-setting="rewardSeconds"] [data-value="60"]')
         check("A payoff setting syncs every Dangerous drawer", page.evaluate("() => DANGEROUS_MODES.every(m => document.querySelector(`#${m}Drawer [data-setting=rewardSeconds] [data-value='60']`).classList.contains('active') || document.querySelector(`#${m}Drawer [data-setting=rewardSeconds] [data-value='60']`).getAttribute('aria-pressed') === 'true')"))
         page.wait_for_timeout(1500)

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" class="modern">
+<html lang="en" class="soft">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#121213" />
+    <meta name="theme-color" content="#1c1c21" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,12 +12,10 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23b7ecd3'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%23102e29'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23f3b9c2'/%3E%3Cpath d='M10 7h3v8c5-5 10-2 9 4l-1 7h-3l1-7c1-4-4-4-6 1l-1 6H9z' fill='%233b1820'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=21" />
-    <!-- Preview of the viewfinder look: add ?look=finder to the address. Nothing changes without it. -->
-    <script>const finderLook = new URLSearchParams(location.search).get("look") === "finder"; if (finderLook) document.documentElement.classList.add("finder");</script>
-    <script src="/js/00-font.js?v=20"></script>
+    <link rel="stylesheet" href="/styles.css?v=22" />
+    <script src="/js/00-font.js?v=22"></script>
   </head>
   <body data-mode="home">
     <!-- One sprite for every interface icon; buttons reference it with <use>. -->
@@ -53,47 +51,35 @@
       <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z" /></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16" /></symbol>
       <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6.5 11h11v8.5h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" /></symbol>
       <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM6 5v14" /></symbol>
     </svg>
 
     <div class="shell">
-      <nav class="workspace-nav" aria-label="Media modes">
-        <button class="wordmark" id="workspaceHome" aria-label="Go to overview">
-          <span class="brand-symbol" aria-hidden="true">h</span>
-          <span class="wordmark-text">heaven</span>
-        </button>
-        <button id="overviewButton" class="workspace-link" data-mode="home">
-          <svg aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span>
-        </button>
-        <div id="workspaceLinks" class="workspace-links"></div>
-        <div class="nav-footer">
-          <span class="connection-dot"></span><span id="connectionLabel">Connecting</span>
-        </div>
-      </nav>
+      <!-- The header: always there on a PC, on a phone only on the start screen. -->
+      <header class="app-head">
+        <button class="wordmark" id="workspaceHome">Edging Heaven</button>
+        <nav id="navGroups" class="nav-groups" aria-label="Modes"></nav>
+        <button id="navSearch" class="nav-search" aria-label="Search files and modes"><svg aria-hidden="true"><use href="#i-search" /></svg><span>Search files and modes</span></button>
+        <button id="navLock" class="head-button" aria-label="Lock now" title="Lock now" hidden><svg aria-hidden="true"><use href="#i-lock" /></svg></button>
+        <button id="themeButton" class="head-button" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear" /></svg><span class="label">Settings</span></button>
+      </header>
 
-      <header class="topbar">
+      <!-- The bottom row: which mode this is (tap: all modes), undo, full screen, options. -->
+      <div class="topbar">
         <div class="brand">
-          <span class="eyebrow" id="workspaceEyebrow">Your library</span>
+          <span id="workspaceEyebrow">Your library</span>
           <h1 id="workspaceTitle">Overview</h1>
           <p id="libraryMeta">Loading library...</p>
         </div>
         <button id="modeMenuButton" class="mode-switch" aria-haspopup="dialog" aria-label="Switch mode">
-          <span class="brand-symbol small" aria-hidden="true">h</span>
+          <svg id="modeMenuIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="" /></svg>
           <span id="modeMenuLabel">Overview</span>
           <svg class="chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
         </button>
         <div id="modeTools" class="mode-tools"></div>
-        <div class="topbar-actions">
-          <div class="pill-row">
-            <span class="pill"><b id="imageCount">0</b><i>photos</i></span>
-            <span class="pill"><b id="videoCount">0</b><i>videos</i></span>
-            <span class="pill"><b id="ratingCount">0</b><i>kept</i></span>
-          </div>
-          <button id="themeButton" class="tool-button" aria-label="Settings">
-            <svg aria-hidden="true"><use href="#i-gear" /></svg><span class="label">Settings</span>
-          </button>
-        </div>
-      </header>
+      </div>
 
       <section id="setupPanel" class="panel setup-panel" hidden>
         <div class="setup-copy">
@@ -121,7 +107,7 @@
       <section id="themePanel" class="panel setup-panel settings-panel" hidden>
         <div class="setup-copy">
           <div class="panel-title-row">
-            <div><span class="eyebrow">Settings</span><h2>Make it yours</h2></div>
+            <h2>Settings</h2>
             <button id="hubCloseButton" class="ghost-button small-button">Close</button>
           </div>
           <p id="hubLibraryPath" class="subtle"></p>
@@ -129,15 +115,15 @@
 
         <div id="hubStats" class="hub-stats"></div>
 
-        <div class="settings-card">
+        <div id="setLook" class="settings-card">
           <div class="filter-header">
-            <p class="panel-label">Appearance</p>
+            <p class="panel-label">Look</p>
             <span id="themeSummary" class="subtle"></span>
           </div>
           <div id="themeChoices" class="theme-choices"></div>
         </div>
 
-        <div class="settings-card">
+        <div id="setPlay" class="settings-card">
           <p class="panel-label">Shuffle</p>
           <div id="balancedFolders" class="segmented" role="group" aria-label="How shuffling picks folders">
             <button type="button" class="segment" data-balanced="balanced">Every folder</button>
@@ -186,7 +172,7 @@
           <button class="switch-row" role="switch" aria-checked="false" data-setting="toyAuto"><span>Connect when the app opens</span><i aria-hidden="true"></i></button>
         </div>
 
-        <div class="settings-card">
+        <div id="setLibrary" class="settings-card">
           <p class="panel-label">Library</p>
           <div class="setup-actions">
             <button id="changeLibraryButton" class="ghost-button">Change folder</button>
@@ -198,7 +184,7 @@
           </div>
         </div>
 
-        <div class="settings-card">
+        <div id="setTrash" class="settings-card">
           <p class="panel-label">Recently deleted</p>
           <p class="subtle">Files deleted in Dangerous stay on the drive in local trash until you empty it. Restore them here at any time before that. Delete trash folder also removes the .heaven-trash folder itself and anything else left in it.</p>
           <div class="setup-actions">
@@ -265,25 +251,26 @@
             <button id="resetRatingsButton" class="danger-button small-button">Clear all likes + dislikes</button>
           </div>
         </div>
+
+        <nav id="settingsJump" class="settings-jump" aria-label="Settings sections">
+          <a href="#setLook">Look</a><a href="#setPlay">Play</a><a href="#privacyCard">Privacy</a><a href="#setLibrary">Library</a><a href="#setTrash">Trash</a>
+        </nav>
       </section>
 
       <main id="mainContent">
         <!-- ============================== Overview ============================== -->
         <section id="homeMode" class="mode-panel active" aria-label="Overview">
           <div class="home-scroll">
-            <section class="m-hero" id="homeHero">
-              <button type="button" class="m-hero-open" id="heroOpen" aria-label="Open this picture"><img class="m-cover" id="heroImage" alt="" /></button>
-              <div class="m-hero-copy">
-                <h2 id="heroTitle"></h2>
-                <p id="heroMeta"></p>
-                <div class="m-hero-actions">
-                  <button type="button" id="continueButton" class="primary-button">Continue</button>
-                  <button type="button" id="heroModel" class="m-round" aria-label="See this model"><svg aria-hidden="true"><use href="#i-folder" /></svg></button>
-                  <button type="button" id="heroNext" class="m-round" aria-label="Another picture"><svg aria-hidden="true"><use href="#i-shuffle" /></svg></button>
-                </div>
-              </div>
-            </section>
-            <div id="homeModes" class="home-groups"></div>
+            <div id="homeEmpty" class="home-empty" hidden><h2>Your library is empty.</h2><p>Choose a folder in Settings, or download something first.</p></div>
+            <div id="homeTop" class="home-top">
+              <button type="button" id="continueButton" class="resume" aria-label="Carry on">
+                <span id="resumePicture" class="resume-picture"></span>
+                <span class="resume-words"><strong id="resumeName"></strong><small id="resumeStat"></small></span>
+                <span class="resume-go"><svg aria-hidden="true"><use href="#i-play" /></svg>Carry on</span>
+              </button>
+              <div id="homeRecent" class="home-recent"></div>
+            </div>
+            <div id="homeModes" class="mode-index"></div>
           </div>
         </section>
 
@@ -293,8 +280,8 @@
             <div class="swipe-stage">
               <div class="stage-toolbar">
                 <button id="swipeUndoButton" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-                <button id="swipeFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-                <button id="swipeDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+                <button id="swipeFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+                <button id="swipeDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
               </div>
               <div id="swipeCard" class="swipe-card" data-swipe-mode="swipe">
                 <span class="stamp stamp-left">Keep</span>
@@ -366,8 +353,8 @@
             <div class="swipe-stage">
               <div class="stage-toolbar">
                 <button id="toktinderUndoButton" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-                <button id="toktinderFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-                <button id="toktinderDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+                <button id="toktinderFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+                <button id="toktinderDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
               </div>
               <div id="toktinderCard" class="swipe-card video-swipe-card" data-swipe-mode="toktinder">
                 <span class="stamp stamp-left">Keep</span>
@@ -452,8 +439,8 @@
         <section id="escalationMode" class="mode-panel">
           <div class="stream-layout escalation-layout">
             <div class="stage-toolbar">
-              <button id="escalationFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="escalationDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="escalationFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="escalationDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="escalationStage" class="stream-stage escalation-stage" data-active-kind="idle">
               <img id="escalationPhoto" alt="" />
@@ -540,8 +527,8 @@
             <div class="stage-toolbar">
               <button id="sessionEdgeButton" class="tool-button edge-button" aria-label="Edge: instant hold" hidden><svg aria-hidden="true"><use href="#i-edge" /></svg><span class="label">Edge</span></button>
               <button id="sessionToggleButton" class="tool-button session-toggle" aria-label="Start session"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="sessionFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="sessionDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="sessionFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="sessionDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="sessionStage" class="stream-stage session-stage" data-active-kind="idle" data-phase="idle">
               <img id="sessionPhoto" alt="" />
@@ -622,7 +609,7 @@
         <section id="galleryMode" class="mode-panel">
           <div class="gallery-layout">
             <div class="stage-toolbar">
-              <button id="galleryDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="galleryDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div class="gallery-toolbar">
               <label class="search-field">
@@ -1052,8 +1039,8 @@
           <div class="stream-layout">
             <div class="stage-toolbar">
               <button id="mosaicShuffleButton" class="tool-button" aria-label="Shuffle wall"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span class="label">Shuffle</span></button>
-              <button id="mosaicFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="mosaicDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="mosaicFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="mosaicDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="mosaicStage" class="mosaic-stage"></div>
             <div class="panel-note"><p id="mosaicStatus" class="subtle">Building the wall...</p></div>
@@ -1124,8 +1111,8 @@
         <section id="feedMode" class="mode-panel">
           <div class="feed-layout">
             <div class="stage-toolbar">
-              <button id="feedFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="feedDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="feedFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="feedDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="feedScroller" class="feed-scroller"></div>
 
@@ -1187,8 +1174,8 @@
             <div class="stage-toolbar">
               <span id="mixProgress" class="tool-note"></span>
               <button id="mixTopButton" class="tool-button" aria-label="Back to top"><svg aria-hidden="true"><use href="#i-chevron" /></svg><span class="label">Top</span></button>
-              <button id="mixFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="mixDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="mixFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="mixDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="mixScroller" class="mix-scroller">
               <div id="mixStories" class="mix-stories" role="list" aria-label="Stories" hidden></div>
@@ -1252,8 +1239,8 @@
             <div class="stage-toolbar">
               <span id="duelProgress" class="tool-note"></span>
               <button id="duelUndoButton" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="duelFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="duelDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="duelFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="duelDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="duelArena" class="duel-arena">
               <button id="duelLeft" class="duel-side" data-side="0" aria-label="Pick this one">
@@ -1326,8 +1313,8 @@
             <div class="stage-toolbar">
               <span id="rediscoverProgress" class="tool-note"></span>
               <button id="rediscoverUndoButton" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="rediscoverFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="rediscoverDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="rediscoverFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="rediscoverDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div class="swipe-stage">
               <div id="rediscoverCard" class="swipe-card rediscover-card">
@@ -1412,8 +1399,8 @@
               <span id="dangerousProgress" class="tool-note"></span>
               <button id="dangerousBlitzButton" class="tool-button" aria-label="Blitz: a timed round"><svg aria-hidden="true"><use href="#i-edge" /></svg><span class="label">Blitz</span></button>
               <button id="dangerousUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="dangerousFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="dangerousDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="dangerousFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="dangerousDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="dangerousReadOnly" class="readonly-note" hidden>This drive is read-only. Keep and Skip work; deletion needs a writable media folder.</p>
             <p id="dangerousKeptNote" class="readonly-note kept-note" hidden><span>You already kept this one. It shows because "Hide files I already kept here" is off until you next open the app.</span><button id="dangerousKeptHide" type="button" class="ghost-button">Hide kept files</button></p>
@@ -1507,8 +1494,8 @@
             <div class="stage-toolbar">
               <span id="survivorProgress" class="tool-note"></span>
               <button id="survivorUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="survivorFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="survivorDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="survivorFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="survivorDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="survivorReadOnly" class="readonly-note" hidden>This drive is read-only. Survivor deletes every loser, so it needs a writable media folder.</p>
             <header class="survivor-head">
@@ -1599,8 +1586,8 @@
             <div class="stage-toolbar">
               <span id="dgridProgress" class="tool-note"></span>
               <button id="dgridUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="dgridFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="dgridDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="dgridFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="dgridDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="dgridReadOnly" class="readonly-note" hidden>This drive is read-only. Keeping works; deleting needs a writable media folder.</p>
             <p class="sweep-lead">Tap what should go. Everything you leave unmarked is kept.</p>
@@ -1659,8 +1646,8 @@
             <div class="stage-toolbar">
               <span id="djunkProgress" class="tool-note"></span>
               <button id="djunkUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="djunkFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="djunkDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="djunkFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="djunkDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="djunkReadOnly" class="readonly-note" hidden>This drive is read-only. Keeping works; deleting needs a writable media folder.</p>
             <p class="sweep-lead">Likely junk, most likely first. Each tile says why it is here.</p>
@@ -1714,8 +1701,8 @@
             <div class="stage-toolbar">
               <span id="dsimilarProgress" class="tool-note"></span>
               <button id="dsimilarUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="dsimilarFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="dsimilarDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="dsimilarFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="dsimilarDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="dsimilarReadOnly" class="readonly-note" hidden>This drive is read-only. Keeping works; deleting needs a writable media folder.</p>
             <section id="dsimilarScan" class="sweep-scan">
@@ -1773,9 +1760,10 @@
           <div class="sweep-layout">
             <div class="stage-toolbar">
               <span id="dfoldersProgress" class="tool-note"></span>
+              <button id="dfoldersToGrid" class="tool-button" aria-label="Sort this folder in Grid"><svg aria-hidden="true"><use href="#i-grid" /></svg><span class="label">Sort in Grid</span></button>
               <button id="dfoldersUndo" class="tool-button" disabled aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo" /></svg><span class="label">Undo</span></button>
-              <button id="dfoldersFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="dfoldersDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="dfoldersFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="dfoldersDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <p id="dfoldersReadOnly" class="readonly-note" hidden>This drive is read-only. Keeping works; deleting needs a writable media folder.</p>
             <header id="dfoldersHead" class="sweep-head folder-head" hidden>
@@ -1786,8 +1774,7 @@
             <div id="dfoldersGrid" class="sweep-grid" role="list" aria-label="Samples from this folder"></div>
             <div id="dfoldersEmpty" class="sweep-empty" hidden><svg aria-hidden="true"><use href="#i-check" /></svg><h2>Every folder decided.</h2><p>Pick other folders in the controls to go on.</p></div>
             <div id="dfoldersActions" class="sweep-actions folder-actions">
-              <button id="dfoldersMore" class="ghost-button small-button">Other samples</button>
-              <button id="dfoldersToGrid" class="ghost-button small-button">Sort in Grid</button>
+              <button id="dfoldersMore" class="deck-button skip" aria-label="Other samples"><svg aria-hidden="true"><use href="#i-shuffle" /></svg><span>Other samples</span></button>
               <button id="dfoldersSkip" class="deck-button skip" aria-label="Skip folder"><svg aria-hidden="true"><use href="#i-down" /></svg><span>Skip</span></button>
               <button id="dfoldersDelete" class="deck-button delete"><svg aria-hidden="true"><use href="#i-trash" /></svg><span>Delete folder</span></button>
               <button id="dfoldersKeep" class="deck-button keep"><svg aria-hidden="true"><use href="#i-check" /></svg><span>Keep folder</span></button>
@@ -1827,8 +1814,8 @@
             <div class="stage-toolbar">
               <button id="beatEdgeButton" class="tool-button edge-button" aria-label="Edge: instant stop" hidden><svg aria-hidden="true"><use href="#i-edge" /></svg><span class="label">Edge</span></button>
               <button id="beatToggleButton" class="tool-button session-toggle" aria-label="Start"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="beatFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="beatDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="beatFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="beatDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="beatStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -1929,8 +1916,8 @@
             <div class="stage-toolbar">
               <button id="redlightEdgeButton" class="tool-button edge-button" aria-label="Edge: instant stop" hidden><svg aria-hidden="true"><use href="#i-edge" /></svg><span class="label">Edge</span></button>
               <button id="redlightToggleButton" class="tool-button session-toggle" aria-label="Start"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="redlightFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="redlightDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="redlightFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="redlightDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="redlightStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -2024,8 +2011,8 @@
             <div class="stage-toolbar">
               <button id="diceEdgeButton" class="tool-button edge-button" aria-label="Edge: instant stop" hidden><svg aria-hidden="true"><use href="#i-edge" /></svg><span class="label">Edge</span></button>
               <button id="diceToggleButton" class="tool-button session-toggle" aria-label="Start"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="diceFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="diceDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="diceFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="diceDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="diceStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -2116,8 +2103,8 @@
           <div class="stream-layout">
             <div class="stage-toolbar">
               <button id="ladderToggleButton" class="tool-button session-toggle" aria-label="Start"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="ladderFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="ladderDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="ladderFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="ladderDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="ladderStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -2200,8 +2187,8 @@
           <div class="stream-layout">
             <div class="stage-toolbar">
               <button id="spotlightToggleButton" class="tool-button session-toggle" aria-label="Start"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="label">Start</span></button>
-              <button id="spotlightFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="spotlightDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="spotlightFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="spotlightDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="spotlightStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -2286,8 +2273,8 @@
               <button id="highlightsPrevButton" class="tool-button" aria-label="Previous moment"><svg aria-hidden="true"><use href="#i-prev" /></svg><span class="label">Back</span></button>
               <button id="highlightsNextButton" class="tool-button" aria-label="Next moment"><svg aria-hidden="true"><use href="#i-skip" /></svg><span class="label">Next</span></button>
               <button id="highlightsRemoveButton" class="tool-button" aria-label="Remove this moment"><svg aria-hidden="true"><use href="#i-trash" /></svg><span class="label">Remove</span></button>
-              <button id="highlightsFocusToggle" class="tool-button focus-toggle" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Focus</span></button>
-              <button id="highlightsDrawerToggle" class="tool-button drawer-toggle" aria-label="Controls"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Adjust</span></button>
+              <button id="highlightsFocusToggle" class="tool-button focus-toggle" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-focus" /></svg><span class="label">Full screen</span></button>
+              <button id="highlightsDrawerToggle" class="tool-button drawer-toggle" aria-label="Options"><svg aria-hidden="true"><use href="#i-adjust" /></svg><span class="label">Options</span></button>
             </div>
             <div id="highlightsStage" class="stream-stage play-stage" data-active-kind="idle" data-phase="idle" data-hud="full">
               <img class="ps-photo" alt="" draggable="false" />
@@ -2352,17 +2339,18 @@
           </div>
         </section>
       </main>
-      <!-- Phones: five destinations in thumb reach (46-bottomnav.js). -->
-      <nav id="bottomNav" class="bottom-nav" aria-label="Main"></nav>
     </div>
 
     <div id="modeLauncher" class="launcher" hidden role="dialog" aria-modal="true" aria-label="Pick a mode">
       <div class="launcher-sheet">
         <div class="launcher-head">
-          <div><span class="eyebrow">Switch mode</span><h2>Where to?</h2><p id="launcherMeta" class="subtle"></p></div>
+          <label class="search-field"><svg aria-hidden="true"><use href="#i-search" /></svg><input id="launcherSearch" type="search" placeholder="Search files and modes" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search files and modes" /></label>
+          <button id="launcherHome" class="icon-button" aria-label="Start screen"><svg aria-hidden="true"><use href="#i-home" /></svg></button>
+          <button id="launcherSettings" class="icon-button" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear" /></svg></button>
           <button id="launcherClose" class="icon-button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
-        <div id="launcherGrid" class="launcher-grid"></div>
+        <button id="launcherFiles" class="launcher-files" type="button" hidden><svg aria-hidden="true"><use href="#i-search" /></svg><span></span></button>
+        <div id="launcherGrid" class="mode-index"></div>
       </div>
     </div>
 
@@ -2539,56 +2527,55 @@
       </div>
     </div>
 
-    <script src="/js/01-core.js?v=20" defer></script>
-    <script src="/js/02-decks.js?v=20" defer></script>
-    <script src="/js/03-shell.js?v=20" defer></script>
-    <script src="/js/04-escalation.js?v=20" defer></script>
-    <script src="/js/05-media.js?v=20" defer></script>
-    <script src="/js/05-player.js?v=20" defer></script>
-    <script src="/js/06-ratings.js?v=20" defer></script>
-    <script src="/js/07-session.js?v=20" defer></script>
-    <script src="/js/08-gallery.js?v=20" defer></script>
-    <script src="/js/09-controls.js?v=20" defer></script>
-    <script src="/js/10-collection.js?v=21" defer></script>
-    <script src="/js/11-mosaic.js?v=20" defer></script>
-    <script src="/js/12-feed.js?v=21" defer></script>
-    <script src="/js/13-settings.js?v=20" defer></script>
-    <script src="/js/14-picking.js?v=20" defer></script>
-    <script src="/js/15-folders.js?v=20" defer></script>
-    <script src="/js/16-workspace.js?v=20" defer></script>
-    <script src="/js/17-seen.js?v=20" defer></script>
-    <script src="/js/18-duel.js?v=20" defer></script>
-    <script src="/js/19-rediscover.js?v=20" defer></script>
-    <script src="/js/20-dangerous.js?v=20" defer></script>
-    <script src="/js/21-ui.js?v=20" defer></script>
-    <script src="/js/22-play.js?v=20" defer></script>
-    <script src="/js/23-toy.js?v=20" defer></script>
-    <script src="/js/24-privacy.js?v=20" defer></script>
-    <script src="/js/25-marks.js?v=20" defer></script>
-    <script src="/js/26-highlights.js?v=20" defer></script>
-    <script src="/js/27-ladder.js?v=20" defer></script>
-    <script src="/js/28-spotlight.js?v=20" defer></script>
-    <script src="/js/29-beat.js?v=20" defer></script>
-    <script src="/js/30-redlight.js?v=20" defer></script>
-    <script src="/js/31-dice.js?v=20" defer></script>
-    <script src="/js/32-models.js?v=20" defer></script>
-    <script src="/js/33-downloads.js?v=20" defer></script>
-    <script src="/js/34-bookmarks.js?v=20" defer></script>
-    <script src="/js/35-cleanup.js?v=20" defer></script>
-    <script src="/js/36-sortrate.js?v=20" defer></script>
-    <script src="/js/37-removemodel.js?v=20" defer></script>
-    <script src="/js/38-thrill.js?v=20" defer></script>
-    <script src="/js/39-survivor.js?v=20" defer></script>
-    <script src="/js/41-signals.js?v=20" defer></script>
-    <script src="/js/42-smart.js?v=20" defer></script>
-    <script src="/js/43-twitter.js?v=20" defer></script>
-    <script src="/js/44-storage.js?v=20" defer></script>
-    <script src="/js/45-health.js?v=20" defer></script>
-    <script src="/js/46-bottomnav.js?v=21" defer></script>
-    <script src="/js/47-mix.js?v=21" defer></script>
-    <script src="/js/48-mixstories.js?v=21" defer></script>
-    <script src="/js/49-stakes.js?v=20" defer></script>
-    <script src="/js/50-home.js?v=21" defer></script>
-    <script src="/js/51-finder.js?v=1" defer></script>
+    <script src="/js/01-core.js?v=22" defer></script>
+    <script src="/js/02-decks.js?v=22" defer></script>
+    <script src="/js/03-shell.js?v=22" defer></script>
+    <script src="/js/04-escalation.js?v=22" defer></script>
+    <script src="/js/05-media.js?v=22" defer></script>
+    <script src="/js/05-player.js?v=22" defer></script>
+    <script src="/js/06-ratings.js?v=22" defer></script>
+    <script src="/js/07-session.js?v=22" defer></script>
+    <script src="/js/08-gallery.js?v=22" defer></script>
+    <script src="/js/09-controls.js?v=22" defer></script>
+    <script src="/js/10-collection.js?v=22" defer></script>
+    <script src="/js/11-mosaic.js?v=22" defer></script>
+    <script src="/js/12-feed.js?v=22" defer></script>
+    <script src="/js/13-settings.js?v=22" defer></script>
+    <script src="/js/14-picking.js?v=22" defer></script>
+    <script src="/js/15-folders.js?v=22" defer></script>
+    <script src="/js/16-workspace.js?v=22" defer></script>
+    <script src="/js/17-seen.js?v=22" defer></script>
+    <script src="/js/18-duel.js?v=22" defer></script>
+    <script src="/js/19-rediscover.js?v=22" defer></script>
+    <script src="/js/20-dangerous.js?v=22" defer></script>
+    <script src="/js/21-ui.js?v=22" defer></script>
+    <script src="/js/22-play.js?v=22" defer></script>
+    <script src="/js/23-toy.js?v=22" defer></script>
+    <script src="/js/24-privacy.js?v=22" defer></script>
+    <script src="/js/25-marks.js?v=22" defer></script>
+    <script src="/js/26-highlights.js?v=22" defer></script>
+    <script src="/js/27-ladder.js?v=22" defer></script>
+    <script src="/js/28-spotlight.js?v=22" defer></script>
+    <script src="/js/29-beat.js?v=22" defer></script>
+    <script src="/js/30-redlight.js?v=22" defer></script>
+    <script src="/js/31-dice.js?v=22" defer></script>
+    <script src="/js/32-models.js?v=22" defer></script>
+    <script src="/js/33-downloads.js?v=22" defer></script>
+    <script src="/js/34-bookmarks.js?v=22" defer></script>
+    <script src="/js/35-cleanup.js?v=22" defer></script>
+    <script src="/js/36-sortrate.js?v=22" defer></script>
+    <script src="/js/37-removemodel.js?v=22" defer></script>
+    <script src="/js/38-thrill.js?v=22" defer></script>
+    <script src="/js/39-survivor.js?v=22" defer></script>
+    <script src="/js/41-signals.js?v=22" defer></script>
+    <script src="/js/42-smart.js?v=22" defer></script>
+    <script src="/js/43-twitter.js?v=22" defer></script>
+    <script src="/js/44-storage.js?v=22" defer></script>
+    <script src="/js/45-health.js?v=22" defer></script>
+    <script src="/js/46-layout.js?v=22" defer></script>
+    <script src="/js/47-mix.js?v=22" defer></script>
+    <script src="/js/48-mixstories.js?v=22" defer></script>
+    <script src="/js/49-stakes.js?v=22" defer></script>
+    <script src="/js/50-home.js?v=22" defer></script>
   </body>
 </html>

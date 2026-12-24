@@ -108,7 +108,7 @@ function syncLadderHud() {
       fill: 0,
     });
     el("ladderEmptyText").textContent = state.settings.ladderRatingFilter === "liked" || state.settings.ladderRatingFilter === "loved"
-      ? "The ladder climbs what you kept, and there is not enough of it here. Keep more in the decks, or set Show to All under Adjust."
+      ? "The ladder climbs what you kept, and there is not enough of it here. Keep more in the decks, or set Show to All under Options."
       : "Not enough files in the chosen folders.";
     syncRunButtons("ladder", false);
     return;
@@ -125,6 +125,7 @@ function syncLadderHud() {
   });
   el("ladderStatus").textContent = `${ladderStepSeconds(ladder.index).toFixed(1)}s a step`;
   syncRunButtons("ladder", true);
+  setButtonLabel(el("ladderPauseButton"), ladder.paused ? "Go on" : "Pause", ladder.paused ? "i-play" : "i-pause");
 }
 
 async function startLadder() {
@@ -134,7 +135,7 @@ async function startLadder() {
   if (ladder.steps.length < 2) {
     ladder.running = false;
     syncLadderHud();
-    toast("Not enough files for a ladder. Widen the folders or Show under Adjust.");
+    toast("Not enough files for a ladder. Widen the folders or Show under Options.");
     return;
   }
   ladder.running = true;

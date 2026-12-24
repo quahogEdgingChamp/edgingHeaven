@@ -93,12 +93,11 @@ with tempfile.TemporaryDirectory() as tmp:
         pg.wait_for_function("state.libraryReady && state.library.images.length > 0")
 
         # ---- the shell knows Library health ----
-        nav = pg.eval_on_selector_all("#workspaceLinks .workspace-link", "els => els.map(e => e.dataset.mode)")
-        check("in the sidebar, after Storage", nav[nav.index("storage") + 1] == "health", nav)
-        card = pg.locator('.m-tools [data-mode="health"]')
-        check("an overview card", card.count() == 1 and "Library health" in card.inner_text(), card.inner_text() if card.count() else None)
+        nav = pg.eval_on_selector_all("#homeModes .mode-link", "els => els.map(e => e.dataset.mode)")
+        check("in the mode list, after Storage", nav[nav.index("storage") + 1] == "health", nav)
+        check("called Health there", "Health" in pg.inner_text('#homeModes [data-mode="health"]'))
 
-        pg.click('#workspaceLinks .workspace-link[data-mode="health"]')
+        pg.click('#homeModes [data-mode="health"]')
         check("titled Library health, Your library", pg.text_content("#workspaceTitle") == "Library health"
               and pg.text_content("#workspaceEyebrow") == "Your library")
         check("no restart message on a server that has it", not pg.is_visible("#healthRestart"))
@@ -287,7 +286,7 @@ with tempfile.TemporaryDirectory() as tmp:
         pg.goto(old_url)
         pg.wait_for_function("state.libraryReady && state.library.images.length > 0")
         check("old server: the card says it needs the update",
-              "needs server update" in pg.inner_text('.m-tools [data-mode="health"]'))
+              "needs server update" in pg.inner_text('#homeModes [data-mode="health"]'))
         # This browser hid one file in this visit.
         pg.evaluate("() => { state.brokenPaths.add('bella/photo_02.jpg'); setMode('health'); }")
         pg.wait_for_timeout(300)
