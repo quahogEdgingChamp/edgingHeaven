@@ -26,38 +26,33 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - Contrast: text, muted, faint and accent on bg/surface/surface-2/surface-3 are all ≥ 4.5:1 in all three themes (computed from the tokens).
 - Light theme (Fern) keeps card outlines: its surface vs bg is ~1.06:1, too faint for tone alone.
 
-## The look · as of 2026-12-23, liked by the owner after a preview
-- Rejected the same day by the owner: a black, all-capitals, flat-colour look (too harsh), then a soft grey-green one with rounded type and lists of icon rows (generic). Recolouring the same page of icons, cards and pills is not a new design.
-- Direction: the pictures are the interface. One loved photo fills the top of the overview and tints the page; shelves of covers in four shapes; the mode picker wears the same covers; decks fill the screen with a blurred glow of the picture instead of black bars. Neutral greys, colour only from the media, for deleting and for Love. No icons or descriptions on the overview.
-- Main reference: art to the edges, cover shelves and a floating tab bar on neutral grey, for a media library.
-  https://watch.plex.tv/ · viewed 2026-12-23 at 412 px
-- Pictures first with quiet neutral type; artwork carries the first screen.
-  https://www.cosmos.so/discover , https://tv.apple.com/ · viewed 2026-12-23 at 412 px
-- Font: Hanken Grotesk (OFL, `design/HankenGrotesk-OFL.txt`). `design/build-font.py` packs it into `static/js/00-font.js`, as the server only serves styles.css and /js/. Styles: the last section of `static/styles.css`. Behaviour: `static/js/50-home.js`.
-- Text on the big photo, measured on the pixels of 21 photos in 3 themes: at least 5.9:1.
+## The look: Soft dark, live since 2026-12-23
+- Chosen by the owner from templates of every mode, phone and PC. Rejected the same day: black with capitals (too harsh), soft grey-green with icon rows, picture shelves like a streaming service, a camera viewfinder, five concept looks (tiles, words, social, album, dusk). Recolouring the same page is not a new design; "a bit simpler but still pretty".
+- Colours: ground #1c1c21, pressable #292930, chosen #3a3a43, text #f3f2f5, quiet text #b0afba, pink #f3b9c2 on #3b1820, delete #d4383f. Font Figtree (OFL, `design/Figtree-OFL.txt`; `design/build-font.py` packs it into `static/js/00-font.js`, as the server only serves styles.css and /js/).
+- Rules: every mode by name on the start screen and in one switcher; picture on top, what the mode is doing, its buttons, then mode name / undo / full screen / options at the very bottom, always in the same place; pink only for the main action; red fill only for deleting, with a gap next to it; one button that says what it will do ("Delete 2, keep 4"). The start of a timed mode shows a picture, not a black page.
+- Structure: `static/js/46-layout.js` (header, mode list, action rows, climb curve, options panel), `static/js/50-home.js` (start screen, covers, glow). Styles: the last section of `static/styles.css`.
 - Do not animate opacity on `.mode-panel`: it makes a stacking context and the control sheets end up under their own backdrop.
+- CSS columns need a box without a fixed height: on the scrolling page itself the last columns end up off screen to the right.
+- Options: a short sheet with a Close button, picture still visible, Back closes it, no sheet on a sheet.
+  https://www.nngroup.com/articles/bottom-sheet/ (2023-06-11) · checked 2026-12-23
+- Keep consequential buttons away from harmless ones and mark them in more than one way. This is why the phone has two rows and not one.
+  https://www.nngroup.com/articles/proximity-consequential-options/ (2021-02-14) · checked 2026-12-23
+- Android's back gesture is a swipe in from the left or right edge, so every swipe also needs a button.
+  https://developer.android.com/guide/navigation/gesturenav (no date shown) · checked 2026-12-23
 
-## Viewfinder look, preview behind ?look=finder · as of 2026-12-23, rejected by the owner, to be removed
-- Asked for the same day the picture-first look went live: "the design is trash". What was wrong: the overview was a streaming clone (3,000 px of shelves), modes wore pictures that said nothing about them, three ways to pick a mode, black pages before a timed mode starts.
-- Direction: a camera's screen. One picture in the shape of the mode, a strip for the mode, one big Start, words instead of icons beside it.
-- Camera apps were criticised for hiding modes behind a swipe and for swipes going the unexpected way, hence groups always in view, only the strip changes mode, and names can be tapped.
-  https://www.macrumors.com/guide/ios-26-camera-app/ (2025-07-14), https://www.macworld.com/article/2869044/ios-26-beta-5-fixes-one-of-the-most-annoying-camera-app-changes.html (2025-08-05) · checked 2026-12-23
-- A row should reach its last item in 3-4 swipes, otherwise offer a list: one group per strip, plus All modes.
-  https://www.nngroup.com/articles/mobile-carousels/ (2018-08) · checked 2026-12-23
-- Colour from a picture: take only the hue, fix the lightness per role, drop near-grey pictures to a neutral, use less of dark yellow-green. Material does the same scoring and the olive fix.
-  https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/typescript/score/score.ts · checked 2026-12-23
-  Counting skin hues (25-85) at half weight is our own guess, `unverified` on the real library.
-- Text contrast over 24 hues, 3 themes: at least 4.5:1 (`tests/browser_finder.py`), also on the start screen over a pure white picture.
+## Pixel 9a, Firefox for Android · height of a page · as of 2026-12-23
+- About 412 x 783 CSS px with the address bar showing, 847 without it (installed), 923 full screen. Calculated from the bar sizes, `unverified` on the phone. A page that does not scroll never hides the address bar. Design for 750 px, and it must survive 360 x 640.
+- Under the picture: two rows of 44 px with 8 px gaps, about 108 px in the decks, up to 130 px where a goal line is shown (`tests/browser_design.py`, part 11). What a mode says lies on the picture over a gradient.
+- `env(safe-area-inset-bottom)` can be wrong with the address bar (open, unconfirmed), so it is capped at 12 px (`--safe-b`).
+  bugzilla 2057232, 2073972 · checked 2026-12-23
+- Targets: at least 24 px by WCAG, 48 dp by Android's advice.
+  https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html (2026-11-16) · checked 2026-12-23
 
 ## Firefox for Android 158-161 · effects and gestures
-- `backdrop-filter` over scrolling pages is slow (open), and a video can shift under it (unconfirmed). The viewfinder look has none; the live look still has it on the decks.
+- `backdrop-filter` over scrolling pages is slow (open), and a video can shift under it (unconfirmed). The deck buttons and floating tools have none since 2026-12-23.
   bugzilla 1732817, 2087749 · checked 2026-12-23
 - `navigator.vibrate` returns true but does nothing since 79, so no vibration in this app is felt there.
   browser-compat-data api/Navigator.json, bugzilla 1653318 · checked 2026-12-23
-- `scrollsnapchange` is missing; the strip compares name centres on `scroll`.
-  browser-compat-data api/Element.json, bugzilla 1998566 · checked 2026-12-23
-- With the address bar on top, `env(safe-area-inset-bottom)` can be counted twice (open, unconfirmed): the strip caps it at 12 px.
-  bugzilla 2057232 · checked 2026-12-23
 
 ## Layout on a PC · as of 2026-12-23
 - Do not stretch the phone layout: spread-out content is harder to scan.
@@ -66,20 +61,6 @@ Python 3.14 stdlib server behind `tailscale serve`).
   https://www.nngroup.com/articles/ui-accelerators/ (2024-10-18) · checked 2026-12-23
 - Settings: one column up to about 1000 px, control on the right. Side navigation stays open from 1008 px.
   https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings (2026-12-16), https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview (2026-10-02) · checked 2026-12-23
-- Targets at least 24 px.
-  https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html (2026-11-16) · checked 2026-12-23
-- Owner's verdict on five concept-heavy templates (colour tiles, big words, social feed, photo album, landscape): all rejected, wants "a bit simpler but still pretty".
-
-## Next look: Soft dark, second round · as of 2026-12-23, design only, waiting for the owner's yes
-- Colours liked by the owner: ground #1c1c21, pressable #292930, chosen #3a3a43, text #f3f2f5, quiet text #a9a8b3, pink #f3b9c2 on #3b1820. Font Figtree. The first layout of it was called "slop" (category tiles, boxes in boxes, one layout for every mode).
-- Rules: all 30 modes by name on the start screen and in a switcher that opens from every mode; picture on top, what the mode is doing, buttons, then mode name / undo / options at the very bottom, in the same place everywhere; pink only for the main action; red #d4383f only for deleting, never next to a harmless button; one button in Grid, Junk and Look-alikes that says what it will do ("Delete 2, keep 4").
-- Options: a short sheet with a Close button, picture still visible, Back closes it, no sheet on a sheet. Bottom sheets do not improve reach by themselves.
-  https://www.nngroup.com/articles/bottom-sheet/ (2023-06-11) · checked 2026-12-23
-- Keep consequential buttons away from harmless ones and mark them in more than one way.
-  https://www.nngroup.com/articles/proximity-consequential-options/ (2021-02-14) · checked 2026-12-23
-- Android's back gesture is a swipe in from the left or right edge, so every swipe also needs a button.
-  https://developer.android.com/guide/navigation/gesturenav (no date shown) · checked 2026-12-23
-- `unverified`: that a fixed order is faster than a self-sorting menu (the 2004 study could not be opened); the order is fixed anyway, with the last used modes on top.
 
 ## Mix feed (photos + clips as posts) · Firefox for Android 158–161
 - Muted autoplay is now and then refused with NotAllowedError (open, unconfirmed): always `.play().catch()` and retry once a moment later. 47-mix.js retries after 600 ms. Unverified on the phone.

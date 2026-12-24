@@ -32,7 +32,7 @@ args.media_dir = synthetic_library.ensure(args.media_dir)
 MODES = ["home", "swipe", "toktinder", "feed", "rediscover", "duel", "escalation", "mosaic", "session", "gallery", "ranked", "dangerous",
          "beat", "redlight", "dice", "ladder", "spotlight", "highlights", "downloads", "bookmarks", "storage", "health",
          "dgrid", "djunk", "dsimilar", "dfolders", "grip", "fuse", "verdict"]
-VIEWPORTS = [(1440, 900), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)][PART - 1::PARTS]
+VIEWPORTS = [(1440, 900), (1280, 720), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)][PART - 1::PARTS]
 HIDE_MEDIA = "img, video { opacity: 0 !important; }"
 
 # Buttons that must be reachable, and must not sit on a clip's own controls.
