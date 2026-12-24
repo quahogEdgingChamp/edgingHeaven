@@ -88,17 +88,15 @@ with tempfile.TemporaryDirectory() as tmp:
         fmt = lambda n: pg.evaluate("(n) => storageSize(n)", n)
 
         # ---- the shell knows Storage ----
-        nav = pg.eval_on_selector_all("#workspaceLinks .workspace-link", "els => els.map(e => e.dataset.mode)")
-        check("Storage is in the sidebar, last of Your library", nav[nav.index("downloads") + 1] == "storage", nav)
-        heading = pg.evaluate("() => { const b = document.querySelector('#workspaceLinks .workspace-link[data-mode=storage]'); "
-                              "let n = b.previousElementSibling; while (n && !n.classList.contains('nav-label')) n = n.previousElementSibling; return n?.textContent; }")
-        check("under the Your library heading", heading == "Your library", heading)
-        card = pg.locator('.m-tools [data-mode="storage"]')
-        check("an overview card", card.count() == 1)
+        nav = pg.eval_on_selector_all("#homeModes .mode-link", "els => els.map(e => e.dataset.mode)")
+        check("Storage is in the mode list, after Downloads", nav[nav.index("downloads") + 1] == "storage", nav)
+        card = pg.locator('#homeModes [data-mode="storage"]')
+        heading = card.evaluate("b => b.closest('.mode-group').querySelector('h3').textContent")
+        check("under the Library heading", heading == "Library", heading)
         total = sum(row["all"] for row in expected.values())
-        check("the card says how much media there is", f"{fmt(total)} of media" in card.inner_text(), card.inner_text())
+        check("the list says how much media there is", f"{fmt(total)} of media" in card.inner_text(), card.inner_text())
 
-        pg.click('#workspaceLinks .workspace-link[data-mode="storage"]')
+        pg.click('#homeModes [data-mode="storage"]')
         pg.wait_for_timeout(300)
         check("the button opens Storage", pg.evaluate("() => state.currentMode") == "storage" and pg.is_visible("#storageMode"))
         check("titled Storage, Your library", pg.text_content("#workspaceTitle") == "Storage" and pg.text_content("#workspaceEyebrow") == "Your library")

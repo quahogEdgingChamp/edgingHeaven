@@ -132,7 +132,7 @@ function renderDuel() {
   if (empty) {
     const filter = ratingFilterValue("duelRatingFilter");
     el("duelEmptyText").textContent = filter === "liked"
-      ? "Duel compares what you have kept, and there are fewer than two. Keep a few more in the decks, or set Show to All under Adjust."
+      ? "Duel compares what you have kept, and there are fewer than two. Keep a few more in the decks, or set Show to All under Options."
       : "Duel needs at least two files in the chosen folders.";
   }
   duelSides().forEach((side, index) => {

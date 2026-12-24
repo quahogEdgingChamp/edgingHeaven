@@ -182,7 +182,8 @@ with tempfile.TemporaryDirectory(prefix="heaven-mixstories-") as tmp:
         check("Unseen models first, newest first", [m for m, _ in row[:4]] == ["Beta", "Alpha", "Delta Rose", "Gamma"], row[:5])
         check("Rings: unseen, unseen, unseen, then seen", [u for _, u in row[:4]] == ["true", "true", "true", "false"], row[:4])
         check("At most 30 bubbles", len(row) == 30, len(row))
-        check("Avatars are initials, no images", page.locator("#mixStories img").count() == 0
+        check("Avatars are initials, with a small stored cover on top, never the file itself",
+              page.eval_on_selector_all("#mixStories img", "is => is.every(i => i.classList.contains('m-cover') && !(i.getAttribute('src') || '').includes('/media?'))")
               and page.text_content('.mix-bubble[data-model="Delta Rose"] .mix-avatar') == "DR"
               and page.text_content('.mix-bubble[data-model="Alpha"] .mix-avatar') == "AL")
         ring = page.eval_on_selector_all(".mix-bubble-ring", "rs => rs.slice(0, 4).map(r => getComputedStyle(r).backgroundImage)")

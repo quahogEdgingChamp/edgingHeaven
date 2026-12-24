@@ -4,6 +4,7 @@ function setMode(mode) {
   if (!controls.galleryLightbox.hidden) closeLightbox();
   state.currentMode = mode;
   if (mode !== "ranked") state.ranked.model = null;
+  if (mode !== "home") noteRecentMode(mode);
   if (mode !== "home" && state.settings.lastMode !== mode) {
     state.settings.lastMode = mode;
     queueSettingsSave();
@@ -53,6 +54,7 @@ function setMode(mode) {
   }
   // Rewards, the toy and the streak carry on across the Dangerous modes.
   thrillEnter();
+  restorePanel(mode);
   syncWorkspace();
   syncFocusMode();
   syncWakeLock();
@@ -164,7 +166,7 @@ function syncFocusMode() {
   FOCUS_MODES.forEach((mode) => {
     const button = controls[`${mode}FocusToggle`];
     if (!button) return;
-    setButtonLabel(button, state.focusMode ? "Exit focus" : "Focus", state.focusMode ? "i-unfocus" : "i-focus");
+    setButtonLabel(button, state.focusMode ? "Leave full screen" : "Full screen", state.focusMode ? "i-unfocus" : "i-focus");
     button.classList.toggle("active", state.focusMode);
   });
   syncImmersive();
@@ -395,6 +397,7 @@ async function resetModeData(mode) {
 }
 
 function toggleDrawer(name) {
+  pinPanel(state.activeDrawer !== name);
   if (state.activeDrawer === name) {
     closeDrawers();
     return;
@@ -464,7 +467,8 @@ function bindControlCenterChrome() {
       paintRange(event.target);
     }
   });
-  DOCK_QUERY.addEventListener?.("change", syncDrawers);
+  // Narrower again: an open panel would cover the picture.
+  DOCK_QUERY.addEventListener?.("change", () => { if (!DOCK_QUERY.matches) closeDrawers(); else restorePanel(state.currentMode); syncDrawers(); });
   controls.galleryDoneButton.addEventListener("click", closeDrawers);
   controls.mosaicRebuildButton.addEventListener("click", () => startMosaic());
 
@@ -473,18 +477,27 @@ function bindControlCenterChrome() {
     const header = drawer.querySelector(".drawer-header");
     let drag = null;
     header.addEventListener("pointerdown", (event) => {
-      if (window.matchMedia("(min-width: 768px)").matches || event.target.closest("button")) {
+      if (window.matchMedia("(min-width: 768px)").matches) {
         return;
       }
-      drag = { id: event.pointerId, y: event.clientY, dy: 0 };
-      header.setPointerCapture(event.pointerId);
-      drawer.classList.add("dragging");
+      // On a button (the tabs fill most of the header) it is a tap until it moves.
+      drag = { id: event.pointerId, y: event.clientY, dy: 0, moving: !event.target.closest("button") };
+      if (drag.moving) {
+        header.setPointerCapture(event.pointerId);
+        drawer.classList.add("dragging");
+      }
     });
     header.addEventListener("pointermove", (event) => {
       if (!drag || drag.id !== event.pointerId) {
         return;
       }
       drag.dy = Math.max(0, event.clientY - drag.y);
+      if (!drag.moving) {
+        if (drag.dy < 10) return;
+        drag.moving = true;
+        header.setPointerCapture(event.pointerId);
+        drawer.classList.add("dragging");
+      }
       drawer.style.transform = `translateY(${drag.dy}px)`;
     });
     const end = () => {

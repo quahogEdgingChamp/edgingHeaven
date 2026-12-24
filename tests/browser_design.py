@@ -32,7 +32,7 @@ args.media_dir = synthetic_library.ensure(args.media_dir)
 MODES = ["home", "swipe", "toktinder", "feed", "rediscover", "duel", "escalation", "mosaic", "session", "gallery", "ranked", "dangerous",
          "beat", "redlight", "dice", "ladder", "spotlight", "highlights", "downloads", "bookmarks", "storage", "health",
          "dgrid", "djunk", "dsimilar", "dfolders", "grip", "fuse", "verdict"]
-VIEWPORTS = [(1440, 900), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)][PART - 1::PARTS]
+VIEWPORTS = [(1440, 900), (1280, 720), (1920, 1080), (1180, 820), (820, 1180), (390, 844), (360, 640), (320, 568), (844, 390)][PART - 1::PARTS]
 HIDE_MEDIA = "img, video { opacity: 0 !important; }"
 
 # Buttons that must be reachable, and must not sit on a clip's own controls.
@@ -41,13 +41,16 @@ LAYOUT_CHECK = r"""() => {
     return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' ? r : null; };
   const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
   const panel = document.querySelector('.mode-panel.active');
-  const buttons = [...panel.querySelectorAll('.swipe-actions button, .dangerous-actions button, .duel-actions button, .gallery-footer button'),
+  const buttons = [...panel.querySelectorAll('.swipe-actions button, .dangerous-actions button, .duel-actions button, .sweep-actions button, .act-row button, .stake-actions button, .gallery-footer button'),
                    ...document.querySelectorAll('.stage-toolbar.active button, #modeMenuButton, #themeButton')];
   const clipped = buttons.filter(b => { const r = vis(b); return r && (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.left < -1 || r.top < -1); }).map(b => b.id || b.className);
   const zones = [];
   panel.querySelectorAll('.video-transport').forEach(t => { const r = vis(t); if (r) zones.push(r); });
   const covering = [...panel.querySelectorAll('.swipe-actions button, .dangerous-actions button')].filter(b => zones.some(z => hit(vis(b), z))).map(b => b.id);
-  // What a mode says (notes, timers, counters) must not hide under the header's buttons.
+  // Two rows under the picture must never touch each other.
+  const shown = [...new Set(buttons)].map(b => [b, vis(b)]).filter(([b, r]) => r);
+  const touching = shown.flatMap(([a, r], i) => shown.slice(i + 1).filter(([, s]) => hit(r, s)).map(([b]) => `${a.id} on ${b.id}`));
+  // What a mode says (notes, timers, counters) must not hide under the bottom row's buttons.
   const spoken = [...panel.querySelectorAll('.readonly-note, .blitz-pill')], were = spoken.map(n => n.hidden);
   spoken.forEach(n => { n.hidden = false; if (n.matches('.blitz-pill')) n.textContent = '0:42 left'; });
   const header = [...document.querySelectorAll('.topbar button')].map(vis);
@@ -56,7 +59,7 @@ LAYOUT_CHECK = r"""() => {
   spoken.forEach((n, i) => { n.hidden = were[i]; });
   return {
     overflow: document.documentElement.scrollWidth > innerWidth + 1,
-    clipped, covering, underHeader,
+    clipped, covering, underHeader, touching,
     inactiveMedia: document.querySelectorAll('.mode-panel:not(.active) video[src], .mode-panel:not(.active) img[src]').length,
     topbar: Math.round(document.querySelector('.topbar').getBoundingClientRect().height),
   };
@@ -132,11 +135,12 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
                         if attempt == 9:
                             raise
                         page.wait_for_timeout(300)
-                # A sidebar entry shows its name, its icon or both, never nothing.
-                blank = page.evaluate("""() => [...document.querySelectorAll('.workspace-link')]
-                  .filter(n => n.getClientRects().length && ![...n.children].some(c => c.getClientRects().length))
-                  .map(n => n.dataset.mode)""")
-                assert not blank, (width, height, "blank sidebar entries", blank)
+                # The start screen lists every mode by a name that is not cut off.
+                page.evaluate("setMode('home')")
+                listed = page.evaluate("""() => [...document.querySelectorAll('#homeModes .mode-link')].map(n => {
+                  const name = n.querySelector('span'); return [n.dataset.mode, name.clientWidth > 0 && name.scrollWidth <= name.clientWidth + 1]; })""")
+                assert sorted(mode for mode, _ in listed) == sorted(page.evaluate("ALL_MODES")), (width, height, listed)
+                assert all(whole for _, whole in listed), (width, height, "cut off names", [mode for mode, whole in listed if not whole])
                 for mode in MODES:
                     page.evaluate("(m) => setMode(m)", mode)
                     page.wait_for_timeout(120)
@@ -145,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
                             page.evaluate("setFocusMode(true)")
                             page.wait_for_timeout(60)
                         issue = page.evaluate(LAYOUT_CHECK)
-                        if issue["overflow"] or issue["clipped"] or issue["covering"] or issue["underHeader"] or issue["inactiveMedia"]:
+                        if issue["overflow"] or issue["clipped"] or issue["covering"] or issue["underHeader"] or issue["touching"] or issue["inactiveMedia"]:
                             issues.append((width, height, mode, focus, issue))
                         if width <= 767 and mode != "home" and not focus and issue["topbar"] > 64:
                             issues.append((width, height, mode, "topbar too tall", issue["topbar"]))
@@ -176,7 +180,14 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             page.keyboard.press("Escape")
             page.wait_for_timeout(250)
             assert page.locator("#modeLauncher").is_hidden()
+            # The options sit beside the picture from the start; closed stays closed.
             page.keyboard.press("1")
+            assert page.evaluate("state.activeDrawer") == "swipe"
+            page.keyboard.press("a")
+            page.keyboard.press("5")
+            assert page.evaluate("state.activeDrawer") is None
+            page.keyboard.press("1")
+            assert page.evaluate("state.activeDrawer") is None
             page.keyboard.press("a")
             assert page.evaluate("state.activeDrawer") == "swipe"
             # Docked at this width: the stage keeps its keys while the panel is open.
@@ -188,13 +199,16 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             with page.expect_response("**/api/rating"):
                 page.keyboard.press("u")
             page.wait_for_function("state.history.swipe.length === 0")
+            # Escape leaves the panel beside the picture alone; A closes it.
             page.keyboard.press("Escape")
+            assert page.evaluate("state.activeDrawer") == "swipe"
+            page.keyboard.press("a")
             assert page.evaluate("state.activeDrawer") is None
             passed.append("keyboard map, docked controls, rate + undo")
 
             # 3. The control center: tabs, folder tree, only / invert / none / all, sets.
             page.evaluate(NEST_FOLDERS)
-            page.evaluate("setMode('mosaic'); toggleDrawer('mosaic')")
+            page.evaluate("() => { setMode('mosaic'); if (state.activeDrawer !== 'mosaic') toggleDrawer('mosaic'); }")
             page.locator('#mosaicDrawer [data-tab="folders"]').click()
             assert page.locator("#mosaicFolderPanel").is_visible()
             assert page.locator("#mosaicTunePanel").is_hidden()
@@ -233,7 +247,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             passed.append("control center tabs, folder tree, only/invert/none/all, saved sets, copy to every mode")
 
             # 4. Escalation absorbed Stream: Steady preset turns the ramp off and adds corner clips.
-            page.evaluate("setMode('escalation'); toggleDrawer('escalation')")
+            page.evaluate("() => { setMode('escalation'); if (state.activeDrawer !== 'escalation') toggleDrawer('escalation'); }")
             page.locator('#escalationPreset [data-preset="steady"]').click()
             assert page.evaluate("state.settings.escalationRamp") is False
             assert page.locator("#escalationRampControls").is_hidden()
@@ -308,7 +322,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
 
             # 10. Touch: phone layout, swipe gestures, sheet drag-to-close, preview swipes.
             mobile, touch = new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
-            touch.locator('.m-tile[data-mode="swipe"]').tap()
+            touch.locator('#homeModes [data-mode="swipe"]').tap()
             touch.wait_for_function("controls.swipeImage.complete && controls.swipeImage.naturalWidth > 0")
             cdp = mobile.new_cdp_session(touch)
 
@@ -332,7 +346,7 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             drag("#swipeDrawer .drawer-header", 0, 160)
             assert touch.evaluate("state.activeDrawer") is None
             touch.locator("#modeMenuButton").tap()
-            touch.locator('.launcher-card[data-mode="gallery"]').tap()
+            touch.locator('#launcherGrid [data-mode="gallery"]').tap()
             touch.wait_for_timeout(250)
             touch.locator("#galleryGrid .gallery-tile").first.tap()
             before = touch.evaluate("state.gallery.lightboxIndex")
@@ -343,7 +357,43 @@ with tempfile.TemporaryDirectory(prefix="heaven-design-") as tmp:
             passed.append("touch: deck swipes, sheet drag-to-close, preview swipes")
             mobile.close()
 
-            # 11. Phone held sideways: stage modes go full screen.
+            # 11. Pixel 9a, Firefox with its address bar: 412 x 750 at the least.
+            # The picture keeps the height: two rows under it, 44 px each.
+            pixel, small = new_context(viewport={"width": 412, "height": 750}, is_mobile=True, has_touch=True, device_scale_factor=2)
+            small.set_default_timeout(5000)
+            for mode in ("swipe", "toktinder", "rediscover", "dangerous", "dgrid", "dfolders", "grip", "session", "beat", "redlight", "dice", "ladder", "spotlight", "mosaic", "escalation"):
+                small.evaluate("(m) => setMode(m)", mode)
+                small.wait_for_timeout(200)
+                for running in (False, True):
+                    if running:
+                        # Ladder has nothing to climb in a library without favourites.
+                        if mode == "grip" or not small.locator(f"#{mode}HudStart").is_visible():
+                            break
+                        small.locator(f"#{mode}HudStart").tap()
+                        small.wait_for_timeout(200)
+                    seen = small.evaluate("""() => {
+                      const panel = document.querySelector('.mode-panel.active');
+                      const stage = panel.querySelector('.swipe-stage, .dangerous-card, .sweep-grid, .stream-stage, .mosaic-stage, .play-stage');
+                      const buttons = [...panel.querySelectorAll('.deck-button, .act-row button'), ...document.querySelectorAll('.stage-toolbar.active button, #modeMenuButton')]
+                        .map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width);
+                      return { under: Math.round(innerHeight - stage.getBoundingClientRect().bottom),
+                        low: buttons.filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([b]) => b.id),
+                        cut: buttons.filter(([b]) => { const s = b.querySelector('span'); return s && s.offsetWidth > 2 && s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).display !== 'inline'; }).map(([b]) => b.id) };
+                    }""")
+                    assert seen["under"] <= 130 and not seen["low"] and not seen["cut"], (mode, running, seen)
+            small.evaluate("setMode('home')")
+            small.locator("#navSearch").tap()
+            small.locator("#launcherSearch").fill("look")
+            assert small.locator("#launcherGrid .mode-link:visible").count() == 1
+            small.locator("#launcherSearch").fill("no such mode")
+            small.locator("#launcherFiles").tap()
+            assert small.evaluate("state.currentMode") == "gallery" and small.locator("#gallerySearch").input_value() == "no such mode"
+            assert small.evaluate("recentModes().length") == 3
+            audit(small, "phone gallery")
+            passed.append("small phone: height of the controls, button sizes, search")
+            pixel.close()
+
+            # 12. Phone held sideways: stage modes go full screen.
             land, sideways = new_context(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
             sideways.evaluate("setMode('toktinder')")
             assert sideways.evaluate("document.body.classList.contains('immersive')")

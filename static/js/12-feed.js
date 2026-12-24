@@ -65,7 +65,7 @@ function appendFeedBatch() {
     const node = template.content.cloneNode(true);
     const article = node.querySelector(".feed-item");
     article.dataset.index = String(index);
-    if (finderLook) addGlow(article);
+    addGlow(article);
     article.querySelector(".feed-item-name").textContent = item.name;
     const why = smartWhy("feed", item.path);
     article.querySelector(".feed-item-folder").textContent = `${item.folder || "Library root"}${why ? ` · ${why}` : ""}`;

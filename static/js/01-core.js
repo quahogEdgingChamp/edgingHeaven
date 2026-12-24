@@ -69,9 +69,9 @@ const state = {
 const controls = {};
 let settingsSaveTimer = null;
 const THEME_OPTIONS = [
-  { value: "dark", label: "Dark", note: "Neutral grey", swatch: ["#121213", "#252527", "#ebebed"] },
-  { value: "velvet", label: "Velvet", note: "Warm black, rose", swatch: ["#171214", "#2c2327", "#f7c4cf"] },
-  { value: "light", label: "Light", note: "White, neutral grey", swatch: ["#f7f7f8", "#ececee", "#19191b"] },
+  { value: "dark", label: "Dark", note: "Neutral grey", swatch: ["#1c1c21", "#292930", "#f3b9c2"] },
+  { value: "velvet", label: "Velvet", note: "Warm black, rose", swatch: ["#1d1519", "#2b2026", "#e8a7b2"] },
+  { value: "light", label: "Light", note: "White, neutral grey", swatch: ["#f6f4f5", "#e9e6e8", "#9b2f4b"] },
 ];
 const THEMES = new Set(THEME_OPTIONS.map((theme) => theme.value));
 
@@ -209,9 +209,9 @@ function mountControlCenters() {
     tabs.className = "drawer-tabs";
     tabs.setAttribute("role", "tablist");
     tabs.innerHTML = `
-      <button type="button" class="drawer-tab" role="tab" data-tab="tune" aria-selected="true" aria-controls="${mode}TunePanel"><svg aria-hidden="true"><use href="#i-adjust"/></svg>Tune</button>
+      <button type="button" class="drawer-tab" role="tab" data-tab="tune" aria-selected="true" aria-controls="${mode}TunePanel"><svg aria-hidden="true"><use href="#i-adjust"/></svg>Options</button>
       <button type="button" class="drawer-tab" role="tab" data-tab="folders" aria-selected="false" aria-controls="${mode}FolderPanel"><svg aria-hidden="true"><use href="#i-folder"/></svg>Folders <span class="tab-badge" id="${mode}FolderBadge">All</span></button>`;
-    drawer.querySelector(".drawer-header").after(tabs);
+    drawer.querySelector(".drawer-title").after(tabs);
     tabs.addEventListener("click", (event) => {
       const tab = event.target.closest("[data-tab]");
       if (tab) {
@@ -253,9 +253,6 @@ function cacheDom() {
     "themeChoices",
     "mainContent",
     "libraryMeta",
-    "imageCount",
-    "videoCount",
-    "ratingCount",
     "changeLibraryButton",
     "themeButton",
     "rescanButton",
@@ -393,7 +390,6 @@ function cacheDom() {
     "modeMenuLabel",
     "modeLauncher",
     "launcherGrid",
-    "launcherMeta",
     "launcherClose",
     "rankedScroller",
     "rankedStats",
@@ -519,9 +515,12 @@ function bindEvents() {
   });
 
   controls.themeButton.addEventListener("click", () => {
-    state.themePanelVisible = !state.themePanelVisible;
-    state.setupVisible = false;
-    syncLibraryChrome();
+    if (state.themePanelVisible) {
+      state.themePanelVisible = false;
+      syncLibraryChrome();
+    } else {
+      openSettings();
+    }
   });
 
   controls.rescanButton.addEventListener("click", async () => {
@@ -719,7 +718,8 @@ function handleKeydown(event) {
     return;
   }
 
-  if (key === "Escape" && state.activeDrawer) {
+  // Beside the picture the options stay: Escape is for what lies on top.
+  if (key === "Escape" && state.activeDrawer && !drawerIsDocked()) {
     closeDrawers();
     return;
   }
@@ -990,7 +990,6 @@ async function loadState({ rebuild = false, opening = false } = {}) {
 
   renderThemeChoices();
   syncLibraryChrome();
-  syncCounts();
   syncControls();
   renderMediaChoices();
   renderFolderFilters();
@@ -1167,13 +1166,6 @@ function librarySignature() {
   return `${count}:${hash}`;
 }
 
-function syncCounts() {
-  const counts = state.libraryReady ? state.library.counts || {} : {};
-  const format = (value) => Number(value || 0).toLocaleString();
-  controls.imageCount.textContent = format(counts.images);
-  controls.videoCount.textContent = format(counts.videos);
-  controls.ratingCount.textContent = format(counts.liked);
-}
 
 function syncControls() {
   syncDrawerSummaries();

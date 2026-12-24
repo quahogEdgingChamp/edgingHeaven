@@ -293,6 +293,7 @@ class PlayStage {
     this.seekTo = start;
     this.rate = rate;
     this.root.dataset.path = item.path;
+    syncPlayLove(this.mode);
     markSeen(item.path);
     setLabel(el(`${this.mode}Name`), item.name);
     setLabel(el(`${this.mode}Folder`), item.folder || "Library root");
@@ -407,10 +408,13 @@ function setHud(mode, { phase, cue, big = "", sub = "", fill = null, compact = f
   if (cue !== undefined) el(`${mode}Cue`).textContent = cue;
   el(`${mode}Big`).textContent = big;
   el(`${mode}Sub`).textContent = sub;
-  if (fill !== null) el(`${mode}BarFill`).style.width = `${Math.round(clampNumber(fill, 0, 1) * 100)}%`;
+  if (fill !== null) {
+    el(`${mode}BarFill`).style.width = `${Math.round(clampNumber(fill, 0, 1) * 100)}%`;
+    drawClimb(mode, fill);
+  }
 }
 
-// Start / Stop and Edge in the top bar, for the modes that run a session.
+// Start / Stop and Edge under the picture, for the modes that run a session.
 function syncRunButtons(mode, running) {
   const toggle = el(`${mode}ToggleButton`);
   if (toggle) {

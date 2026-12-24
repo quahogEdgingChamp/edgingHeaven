@@ -149,7 +149,6 @@ function stakePanel(mode) {
   <section id="${mode}Mode" class="mode-panel" aria-label="${name}">
     <div class="stream-layout stake-layout">
       <div class="stage-toolbar">
-        <button id="${mode}ToggleButton" class="tool-button session-toggle" aria-label="Stop" hidden>${icon("stop")}<span class="label">Stop</span></button>
         <button id="${mode}FocusToggle" class="tool-button focus-toggle" aria-label="Focus">${icon("focus")}<span class="label">Focus</span></button>
         <button id="${mode}DrawerToggle" class="tool-button drawer-toggle" aria-label="Controls">${icon("adjust")}<span class="label">Adjust</span></button>
       </div>
@@ -161,7 +160,6 @@ function stakePanel(mode) {
       <div id="${mode}Stage" class="stream-stage play-stage stake-stage" data-active-kind="idle" data-phase="idle" data-hud="full" data-stake="idle">
         <img class="ps-photo" alt="" draggable="false" />
         <div class="ps-video-shell"><video class="ps-video" playsinline preload="metadata"></video></div>
-        <button id="${mode}Pad" type="button" class="stake-pad" hidden></button>
         <div class="play-hud" role="status">
           <p id="${mode}Cue" class="play-cue"></p>
           <p id="${mode}Big" class="play-big" aria-hidden="true"></p>
@@ -171,7 +169,7 @@ function stakePanel(mode) {
           <h2 id="${mode}Name"></h2>
           <div class="meta-line"><span id="${mode}Folder" class="subtle"></span><span id="${mode}Status" class="subtle meta-status"></span></div>
         </div>
-        <div id="${mode}Empty" class="play-empty" hidden><h2>Nothing to put at stake.</h2><p>Widen the folders, or change what is at stake under Adjust.</p></div>
+        <div id="${mode}Empty" class="play-empty" hidden><h2>Nothing to put at stake.</h2><p>Widen the folders, or change what is at stake under Options.</p></div>
       </div>
       <div id="${mode}Actions" class="dangerous-actions stake-actions">
         <button id="${mode}Another" class="deck-button" type="button">${icon("shuffle")}<span>Another</span></button>
@@ -180,6 +178,11 @@ function stakePanel(mode) {
         <button id="${mode}Love" class="deck-button" type="button" hidden>${icon("heart")}<span>Love it</span></button>
         <button id="${mode}Next" class="deck-button keep" type="button" hidden><span>Next file</span></button>
       </div>
+      <div id="${mode}Run" class="act-row stake-run" hidden>
+        <button id="${mode}ToggleButton" class="tool-button session-toggle" aria-label="Stop" hidden>${icon("stop")}<span class="label">Stop</span></button>
+        <span id="${mode}Do" class="stake-do" aria-hidden="true"></span>
+      </div>
+      <button id="${mode}Pad" type="button" class="stake-pad" hidden></button>
 
       <aside id="${mode}Drawer" class="drawer control-panel" data-mode="${mode}" aria-hidden="true">
         <header class="drawer-header">
@@ -599,6 +602,15 @@ function stakeCue(round) {
   return ["go", "", "", ""];
 }
 
+// What pressing does right now, on the big button under the picture.
+function stakeDo({ mode, phase, paused, rules }) {
+  if (paused) return "Go on";
+  const press = rules?.tap ? "Tap" : "Hold";
+  if (mode === "grip") return phase === "on" ? (rules.tap ? "Tap to rest" : "Let go to rest") : `${press} to play`;
+  if (mode === "fuse") return phase === "on" ? "Tap out" : phase === "rest" ? "Rest" : "Light the fuse";
+  return phase === "reveal" ? `${press} for the verdict` : phase === "rest" ? "Rest" : "Edge";
+}
+
 const STAKE_HINTS = {
   grip: (round) => (stakeRunning(round) ? "Hold to play. Let go before you have to." : "Hold anywhere to play. Let go to rest, but rest runs out."),
   fuse: (round) => (stakeRunning(round) ? "Tap out to bank it. Red means it can blow." : "Tap out before the fuse burns through. Only banked time counts."),
@@ -652,6 +664,8 @@ function renderStake(round) {
   el(`${mode}Empty`).hidden = !!round.item;
   const pad = el(`${mode}Pad`);
   pad.hidden = !running;
+  el(`${mode}Run`).hidden = !running;
+  setStakeText(`${mode}Do`, stakeDo(round));
   pad.setAttribute("aria-label", mode === "grip" ? "Hold to play" : mode === "fuse" ? "Light the fuse, or tap out" : phase === "reveal" ? "Hold for the verdict" : "Edge");
   setStakeText(`${mode}Hint`, STAKE_HINTS[mode](round));
   setStakeText(`${mode}Status`, !round.item ? "" : running ? (round.stage.item?.path === round.item.path ? "At stake" : `At stake: ${round.item.name}`)

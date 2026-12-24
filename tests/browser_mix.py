@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
           }
         }""")
         pg.wait_for_timeout(500)
-        far = pg.evaluate("() => [...document.querySelectorAll('.mix-post')].slice(0, 2).map((p) => [...p.querySelectorAll('img, video')].some((m) => m.getAttribute('src')))")
+        far = pg.evaluate("() => [...document.querySelectorAll('.mix-post')].slice(0, 2).map((p) => [...p.querySelectorAll('img:not(.m-cover), video')].some((m) => m.getAttribute('src')))")
         check("posts far above hold no media", far == [False, False], far)
         total = pg.evaluate("() => mix.total")
         check("the whole library gets dealt, each file once", pg.evaluate("() => mix.used.size") == total and pg.evaluate("() => mix.posts.reduce((n, p) => n + p.items.length, 0)") == total)

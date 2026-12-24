@@ -4,7 +4,7 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 
 ## Features
 
-- Twenty-eight modes, grouped the same way in the sidebar, the overview and the phone mode picker:
+- Thirty modes, in the same five groups on the start screen, in the header and in the mode list:
   - **Sort & rate:** `Photo deck`, `Video deck`, `Feed`, `Mix`, `Rediscover`
   - **Dangerous** (red everywhere): `Grip`, `Fuse` and `Verdict` to play with one
     file at stake; `Swipe`, `Survivor`, `Grid`, `Junk`, `Look-alikes`, `Folders` to
@@ -15,7 +15,7 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
   - **Your library:** `Gallery`, `Collection`, `Duel`, and the `Bookmarks`, `Downloads`, `Storage` and `Library health` pages
 - Two levels of keep: **Keep** and **Love** (swipe up, `↑` or `L`). Love counts
   as kept everywhere; `Show` gains a `Loved` option in every mode
-- **Smart order** (Adjust → Order: `Shuffled` / `Smart`, off by default) in
+- **Smart order** (Options → Order: `Shuffled` / `Smart`, off by default) in
   Photo deck, Video deck, Feed, Mix, Rediscover, Escalation, Session, Mosaic, Beat,
   Red light, Dice and Spotlight. See "Smart order" below
 - **Marked moments:** press `B` (or **Mark**) at the start and end of a moment
@@ -46,7 +46,7 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - **Toy sync** through Intiface Central (Buttplug protocol) — the running mode
   drives the intensity; holds and stops turn it off
 - Crossfades between pictures in Escalation, Session and the timed modes
-- A control center per mode (**Adjust**, or `A`), with two tabs:
+- A control center per mode (**Options**, or `A`), with two tabs:
   - **Tune** — a plain-English readback of what the mode will do, preset cards
     where several knobs interact, sliders with a filled track, one sound switch,
     and a sticky footer with the mode's main action and `Defaults`
@@ -61,8 +61,6 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - `Show: All / Unrated / Liked / Loved` in every mode, so Escalation, Mosaic, Session,
   Feed, Duel, Rediscover and the timed modes can play only what you kept. The `Play
   what you kept` shortcuts in Collection set this up in one tap
-- One-row header: the active mode's tools (Undo, Focus, Adjust…) sit in the top
-  bar, so the stage gets the room. Phones show the mode name as the mode picker
 - Phones held sideways, and Focus mode, go full screen: the stage fills the
   display, tools float over it and fade after a few idle seconds. Focus also
   requests real browser fullscreen where allowed (not iOS)
@@ -73,13 +71,12 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Gallery video tiles show a still frame. There is no ffmpeg on the server, so
   the browser grabs one frame (two at a time, only for tiles on screen) and the
   server keeps it; every later visit, on any device, just loads a small JPEG
-- **The pictures are the interface.** The overview opens with one of your loved
-  photos and takes its colour from it; shuffle for another. Below it are shelves of
-  covers: loved, new, your models and every mode. Covers are small stills made in the
-  browser and kept on the server like the video stills, the same all day. The decks
-  fill the screen, with a blurred glow of the picture instead of black bars
-- Three themes: `Dark` (neutral grey — default), `Velvet` (warm black, rose),
-  `Light`. Colour only comes from the media, from deleting and from Love
+- The start screen is where you left off, the three modes before that, and every
+  mode by name. Covers are small stills made in the browser and kept on the server
+  like the video stills, the same all day. A blurred glow of the picture fills what
+  would be black bars
+- Three themes: `Dark` (soft grey, pink for the main action, the default), `Velvet`
+  (warm black, rose), `Light`. Solid red is only for deleting
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
   unreadable files skipped automatically, loading states with Retry/Skip
 - One video player for every mode (`static/js/05-player.js`): a dropped
@@ -89,9 +86,10 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
   and every problem is logged to `playback.jsonl`. Where a clip has a
   control bar (Video deck, Swipe), double-tap the left or right third to jump
   10 s back or ahead; the seek bar moves the clip when you let go
-- On phones, the pages you browse (Overview, Gallery, Collection, Bookmarks,
-  Downloads, Storage) have a bottom bar: Overview, Sort, Dangerous, Watch,
-  Library. The last four open the mode picker at that group
+- One layout for every mode: the picture, what the mode is doing, its buttons,
+  then a bottom row with the mode's name (tap it for all modes), undo, full
+  screen and options. On a PC the five groups are in the header and the options
+  stay open beside the picture (`A` closes and opens them)
 - Installable (`Add to Home Screen`) with a web manifest
 - Only the active mode holds media; leaving a mode releases every clip
 - JSON-backed persistence for ratings, duel rankings, settings, saved folder
@@ -165,7 +163,8 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
 
 ### Global
 
-- `Overview`: the wordmark, `Overview` in the sidebar, or the mode picker on phones
+- Start screen: the wordmark, or the house in the mode list on phones. Carry on with the last mode, the three before it, and every mode by name
+- Search: the field in the header, or in the mode list. It finds modes; Enter or the button under it searches file names in Gallery
 - `Settings` (gear): library path and stats, theme, shuffle style, skipped
   files, `Change folder`, `Rescan library`, trash review, keyboard reference,
   **Remove a model** (see below) and `Clear all likes + dislikes` (also clears duel rankings)
@@ -214,7 +213,7 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
 - **Stories** on top: each model's newest files, unseen ones first with a
   coloured ring. Tap through like any story (tap right/left, hold to pause,
   swipe down to close), with Pass / Keep / Love at the bottom
-- Adjust: `More photos` / `Even` / `More clips`, sets on or off, the Stories
+- Options: `More photos` / `Even` / `More clips`, sets on or off, the Stories
   row on or off, Show, Order and clip volume
 - One clip plays at a time, the one in the middle of the screen, muted until
   you tap its speaker. Posts far off screen let go of their media, so a long
@@ -475,7 +474,7 @@ have its database open. Bookmarks (`bookmarks.json`) and their preview pictures 
 
 ### Dangerous
 
-Its own section everywhere, red in the sidebar and with red delete buttons, so a mode that deletes is never mistaken for one that only looks. All of
+Its own section everywhere, with a red heading and solid red delete buttons, so a mode that deletes is never mistaken for one that only looks. All of
 them have **Focus** (`F`, real fullscreen where the browser allows it; a phone
 held sideways goes full screen by itself), and their tools never fade there. Every
 mode here moves the **original file** into `<media folder>/.heaven-trash/<token>/media`
@@ -492,7 +491,7 @@ it` starts), and a round can cost at most that file.
 | **Verdict** | A 10-minute session with others from the same model in between. Every edge (after 30 seconds of play) adds to the odds that it stays, 95% at most. At the end, hold for 3 seconds to find out | `Space` edge, hold for the verdict |
 
 `Enter` starts, `→` deals another file, `L` loves it, `U` undoes a loss. Under
-**Adjust**: three presets each, every length and odd, **what is at stake** (files you
+**Options**: three presets each, every length and odd, **what is at stake** (files you
 have not kept yet, Liked, or Loved; by default never something you kept) and what
 losing does (**Lose it**: trash, with Undo; **Only a bluff**: nothing is ever
 deleted). Grip and the verdict can be tapped instead of held.
@@ -662,22 +661,11 @@ feature: `python3 tests/browser_health.py`.
 - Sound unlock is per browser session. On phones and some desktop browsers, autoplay with sound is blocked until you tap `Enable Sound`.
 - The app is local-first. Anyone who can reach the LAN URL can open the gallery, so only run it on trusted networks.
 
-## Preview: the viewfinder look
-
-Add `?look=finder` to the address. Nothing changes without it. The start screen
-is one picture that takes the shape of the chosen mode (halves for Duel, a wall
-for Gallery); a strip under the thumb picks the mode, one button starts it (timed
-modes start at once; Grip, Fuse and Verdict only open), and the five groups stay in
-view. **All modes** lists every name on one screen. The app takes the hue of the
-picture on screen; lightness is fixed, so contrast does not depend on the photo.
-Code: `static/js/51-finder.js` and the last section of `static/styles.css`.
-Checks: `python3 tests/browser_finder.py` (`FINDER_ENGINE=firefox` for Firefox).
-
 ## Design regression checks
 
 `tests/browser_design.py` drives the real app in Chromium using **only** the
 synthetic test library, with a temporary data directory and trash/restore
-blocked. It checks every mode at eight viewport sizes (normal and focus) for
+blocked. It checks every mode at nine viewport sizes (normal and focus) for
 clipped or overflowing controls, buttons covering video controls, and media
 left in hidden modes; then the keyboard map, the docked control center, the
 folder tree (only / invert / none / all / saved sets / copy to every mode),
@@ -691,6 +679,6 @@ python3 tests/browser_design.py
 ```
 
 `BROWSER_EXECUTABLE` can point to an existing Chromium binary. Optional
-`AXE_SCRIPT` points to a local `axe.min.js` for WCAG 2 A/AA checks (overview,
-mode picker, control center, settings in all three themes). `--shots DIR`
+`AXE_SCRIPT` points to a local `axe.min.js` for WCAG 2 A/AA checks (start screen,
+mode list, control center, settings in all three themes). `--shots DIR`
 saves screenshots with media hidden.

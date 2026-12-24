@@ -43,35 +43,15 @@ function modeKey(mode) {
 }
 
 function initWorkspace() {
-  MODE_GROUPS.forEach(({ label, modes }) => {
-    const heading = document.createElement("p");
-    heading.className = "nav-label";
-    heading.textContent = label;
-    el("workspaceLinks").append(heading);
-    modes.forEach(mode => {
-      const card = MODE_CARDS.find(c => c.mode === mode);
-      const button = document.createElement("button");
-      button.className = "workspace-link";
-      button.dataset.mode = mode;
-      button.title = modeKey(mode) ? `${workspaceNames[mode]} (${modeKey(mode)})` : workspaceNames[mode];
-      button.setAttribute("aria-label", workspaceNames[mode]);
-      button.innerHTML = `${modeIcon(card)}<span>${workspaceNames[mode]}</span><kbd>${modeKey(mode)}</kbd>`;
-      button.addEventListener("click", () => setMode(mode));
-      el("workspaceLinks").append(button);
-    });
-  });
-  el("overviewButton").title = "Overview";
-  el("overviewButton").setAttribute("aria-label", "Overview");
-  el("overviewButton").addEventListener("click", () => setMode("home"));
   el("workspaceHome").addEventListener("click", () => setMode("home"));
   el("continueButton").addEventListener("click", () => setMode(state.settings.lastMode || "swipe"));
 
-  // Each mode's tools live in the top bar, so the stage gets that row back.
+  buildLayout();
+  // Each mode's tools live in the bottom row, next to its name.
   document.querySelectorAll(".mode-panel .stage-toolbar").forEach(toolbar => {
     toolbar.dataset.mode = toolbar.closest(".mode-panel").id.replace(/Mode$/, "");
     controls.modeTools.append(toolbar);
   });
-  renderOverview();
 
   // Dangerous: its settings now live in a control center like every mode.
   el("dangerousUndo").addEventListener("click", undoDangerous);
@@ -177,12 +157,7 @@ function syncWorkspace() {
   controls.modeTools.querySelectorAll(".stage-toolbar").forEach(toolbar => {
     toolbar.classList.toggle("active", toolbar.dataset.mode === mode && state.libraryReady);
   });
-  document.querySelectorAll(".workspace-link").forEach(button => {
-    button.classList.toggle("active", button.dataset.mode === mode);
-    button.setAttribute("aria-current", button.dataset.mode === mode ? "page" : "false");
-    button.disabled = !state.libraryReady;
-  });
-  el("connectionLabel").textContent = state.libraryReady ? "Library connected" : "Library offline";
+  syncHeader();
   const rated = countOf("liked") + Number(state.library.counts?.disliked || 0);
   el("hubStats").replaceChildren();
   [[countOf("images"), "Photos"], [countOf("videos"), "Videos"], [countOf("liked"), "Kept"], [rated, "Rated"]].forEach(([value, label]) => {

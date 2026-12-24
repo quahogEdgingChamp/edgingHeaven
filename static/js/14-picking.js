@@ -181,6 +181,7 @@ function syncLibraryChrome() {
   const themeOpen = state.libraryReady && state.themePanelVisible;
   controls.setupPanel.hidden = !setupOpen;
   controls.themePanel.hidden = !themeOpen;
+  document.body.classList.toggle("panel-open", setupOpen || themeOpen);
   controls.mainContent.hidden = !state.libraryReady;
   controls.rescanButton.disabled = !state.libraryReady;
   // The launcher is the only way to change mode, so it lives and dies with

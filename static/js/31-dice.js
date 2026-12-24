@@ -178,7 +178,7 @@ function syncDiceHud() {
 
 function startDice() {
   if (!dicePool("all").length) {
-    toast("Nothing to show. Widen the folders or Show under Adjust.");
+    toast("Nothing to show. Widen the folders or Show under Options.");
     return;
   }
   audioContext();

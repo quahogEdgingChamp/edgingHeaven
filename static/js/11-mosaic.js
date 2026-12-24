@@ -94,6 +94,7 @@ function toggleMosaicPause() {
 function syncMosaicPauseButton() {
   controls.mosaicPauseButton.textContent = state.mosaic.paused ? "Resume wall" : "Pause wall";
   controls.mosaicPauseButton.classList.toggle("active", state.mosaic.paused);
+  setButtonLabel(el("mosaicPauseTool"), state.mosaic.paused ? "Go on" : "Pause", state.mosaic.paused ? "i-play" : "i-pause");
 }
 
 function mosaicSwapMs() {

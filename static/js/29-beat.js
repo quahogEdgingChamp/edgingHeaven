@@ -252,7 +252,7 @@ function syncBeatHud() {
 function startBeat() {
   const items = playPool("beat", state.settings.beatKind);
   if (!items.length) {
-    toast("Nothing to show. Widen the folders or Show under Adjust.");
+    toast("Nothing to show. Widen the folders or Show under Options.");
     return;
   }
   audioContext(); // Created inside the tap, which is what browsers require.

@@ -224,6 +224,7 @@ function updateEscalationTelemetry(progress = getEscalationProgress()) {
 
   controls.escalationPhaseBadge.textContent = phase;
   controls.escalationProgressFill.style.width = `${Math.round(progress * 100)}%`;
+  drawClimb("escalation", progress);
   controls.escalationTelemetry.textContent = `Swap ${(intervalMs / 1000).toFixed(1)}s • ${speed.toFixed(1)}x${
     burstActive ? " • Burst" : ""
   }`;

@@ -98,7 +98,7 @@ function syncHighlightsHud() {
     el("highlightsEmptyText").textContent = !state.features.has("marks")
       ? "Marked moments need the updated server. Restart edging-heaven.service, then mark clips with B or the Mark button."
       : markedCount()
-        ? "None of your marked moments match the folders or Show filter. Widen them under Adjust."
+        ? "None of your marked moments match the folders or Show filter. Widen them under Options."
         : "Nothing marked yet. In Video deck or Feed press B (or Mark) where a moment starts and again where it ends. Two quick presses mark the next 15 seconds.";
     setHud("highlights", { phase: "idle", cue: "", compact: true, fill: 0 });
     return;
@@ -240,12 +240,14 @@ async function loveCurrentPlayItem(mode) {
   const previous = item.rating ?? null;
   const next = previous === "love" ? "like" : "love";
   recordRating(item.path, next, item);
+  syncPlayLove(mode);
   try {
     await postJson("/api/rating", { path: item.path, rating: next });
     haptic();
     toast(next === "love" ? `Loved ${item.name}.` : `${item.name} is back to kept.`);
   } catch (error) {
     recordRating(item.path, previous, item);
+    syncPlayLove(mode);
     toast("Could not save that. Check the connection.");
   }
 }
