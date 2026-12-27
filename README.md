@@ -62,8 +62,12 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
   Feed, Duel, Rediscover and the timed modes can play only what you kept. The `Play
   what you kept` shortcuts in Collection set this up in one tap
 - Phones held sideways, and Focus mode, go full screen: the stage fills the
-  display, tools float over it and fade after a few idle seconds. Focus also
-  requests real browser fullscreen where allowed (not iOS)
+  display, tools float over it and fade after a few idle seconds (the tap that
+  brings them back does nothing else). Words, video bar and buttons are rows of
+  one layout, so nothing lies on anything. Focus also requests real browser
+  fullscreen where allowed (not iOS)
+- On a phone, Back closes what is open (options, mode list, preview, story, a
+  model's page), then goes to the start screen, and only there leaves the site
 - The screen stays awake in the lean-back modes (Screen Wake Lock, HTTPS only)
 - Ratings feel instant: the card flies off the way you swiped and the save
   happens behind it; a failed save brings the card back and says so. Phones
@@ -78,14 +82,18 @@ Small self-hosted media browser for a local folder of photos and videos. It runs
 - Three themes: `Dark` (soft grey, pink for the main action, the default), `Velvet`
   (warm black, rose), `Light`. Solid red is only for deleting
 - Folder-balanced shuffling (`Settings → Shuffle`), undo in every deck,
-  unreadable files skipped automatically, loading states with Retry/Skip
+  unreadable files skipped automatically, loading states with Retry/Skip. A
+  file counts as unreadable only while the server can be reached, so a lost
+  connection hides nothing
 - One video player for every mode (`static/js/05-player.js`): a dropped
   connection carries on from the same second (up to three times in a row,
   then Retry/Skip; Retry also resumes), a file that never shows a frame gets
   one retry before it is skipped as unreadable, a frozen clip is nudged twice,
   and every problem is logged to `playback.jsonl`. Where a clip has a
-  control bar (Video deck, Swipe), double-tap the left or right third to jump
-  10 s back or ahead; the seek bar moves the clip when you let go
+  control bar (Video deck, Swipe, the preview in Gallery and in Dangerous),
+  double-tap the left or right third to jump 10 s back or ahead. The seek bar
+  moves the clip when you let go, and follows the clip again however the touch
+  ended
 - One layout for every mode: the picture, what the mode is doing, its buttons,
   then a bottom row with the mode's name (tap it for all modes), undo, full
   screen and options. On a PC the five groups are in the header and the options
@@ -303,7 +311,7 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
 
 - Paged contact sheet with search, quick `All / Unrated / Liked` filter, kind
   and sort in the control center, and a preview with swipe (or ←/→) to move and
-  swipe down (or Esc) to close
+  swipe down (or Esc) to close. `Random` keeps its order while you turn pages
 
 ### Collection
 
@@ -604,6 +612,21 @@ a subfolder, and 6-second VP8 clips. Pictures are drawn by headless Chromium and
 clips encoded by the ffmpeg Playwright installs. It carries a marker file, and
 `--media-dir` accepts only a folder with that marker, so the checks can never be
 pointed at the real library. They need Playwright and `websockets`.
+
+`tests/browser_phone.py` goes through the whole site at a phone's size, with very
+long names: every button can be reached, nothing scrolls sideways, Back, messages
+that leave the buttons free, coming back to a running mode, ratings that go to the
+file on screen, and a lost connection: `python3 tests/browser_phone.py
+[--firefox] [--shots DIR]`. `--firefox` needs Playwright's Firefox.
+
+`tests/browser_fullscreen.py` opens every full-screen mode upright, sideways and
+on a PC, and compares the boxes of all words and buttons; it also presses every
+button and measures the gap to Delete (about 6 minutes):
+`python3 tests/browser_fullscreen.py [--size 412x923] [--mode dangerous] [--shots DIR]`.
+
+`tests/browser_player.py` checks the shared player in the page: the seek bar and
+every way a touch on it can end, faded controls, resuming, broken files:
+`python3 tests/browser_player.py`.
 
 `tests/browser_cleanup.py` deletes and restores for real on a temporary copy of
 three test-library folders: Grid, Junk, Look-alikes (with a resized copy it makes

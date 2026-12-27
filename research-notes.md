@@ -18,6 +18,19 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - HEVC (hvc1) files play on the user's phone: 81 in the library, none in the error log.
   playback.jsonl · checked 2026-12-03
 
+## Firefox 162 · touch, Back, keyboard, vibration
+- A range input sends `input` but no `change` when the touch ends where it began, is cancelled, or the input is disabled or hidden under the finger (the next clip loading). Never end a drag on `change` alone: follow the pointer id (`hold` in 05-player.js).
+  own test, Playwright Firefox 162.0.1, trusted touches · checked 2026-12-27
+- The mousedown and click made from a tap are aimed after the touch, so they land on controls that have only just come back. `dropWakingClick` in 03-shell.js drops them.
+  own test, Firefox 162.0.1 · checked 2026-12-27
+- Back skips history entries of pages nobody has tapped (`browser.navigation.requireUserInteraction`, on by default): add an entry only after a tap or a key (51-back.js).
+  github.com/mozilla-firefox/firefox main: StaticPrefList.yaml, ChildSHistory.cpp · checked 2026-12-27
+- `navigator.vibrate` is gone: it hangs on `dom.vibrator.enabled`, off by default, and nothing turns it on for Android. MDN's compatibility data still lists it there as "returns true, does nothing".
+  same repo: Navigator.webidl, StaticPrefList.yaml, geckoview-prefs.js · checked 2026-12-27
+- The on-screen keyboard lies over the page and does not shrink it (`dom.interactive_widget_default_resizes_visual`, on). `interactive-widget=resizes-content` in the viewport tag would shrink it. Not set: sideways it would leave almost no page, and a 360x640 phone would count as "landscape" and go full screen while typing. Fields in bottom sheets on the real phone: `unverified`.
+  same repo: StaticPrefList.yaml, ViewportMetaData.cpp; developer.mozilla.org, meta viewport · checked 2026-12-27
+- Full screen: add a new control as a row (`--act-row`, `--bar-row` in styles.css), never at a fixed distance from the bottom. Fixed distances are how names came to lie on the video bar.
+
 ## Design direction · chosen 2026-12-03
 - Direction: Material 3 for phones (tonal surfaces, 48 px targets, bottom navigation bar on browse pages, bottom sheets); IBM Carbon density for list pages (40-48 px rows, 14 px text, icon + label + colour status); Apple HIG / YouTube conventions for video (controls over a scrim, seek on release, double-tap ±10 s, resume without asking).
   m3.material.io (JS-rendered: numbers partly unverified), carbondesignsystem.com/llms.txt, developer.apple.com/design/human-interface-guidelines/playing-video.md, 9to5google.com 2025-10-14 (YouTube player) · checked 2026-12-03

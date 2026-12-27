@@ -102,7 +102,8 @@ async function refreshDownloads() {
   renderDownloads();
   await followDownloadLog();
   await followDownloadArrivals(syncDownloadNow());
-  // Quick while something runs, slow otherwise; never while hidden or locked.
+  // Quick while something runs or the server cannot be reached, slow otherwise;
+  // never while hidden or locked.
   downloads.timer = window.setTimeout(() => {
     if (state.currentMode !== "downloads") return;
     if (document.hidden || state.locked) {
@@ -110,7 +111,7 @@ async function refreshDownloads() {
       return;
     }
     refreshDownloads();
-  }, downloadsActive() ? 2000 : 15000);
+  }, downloadsActive() || downloads.error ? 2000 : 15000);
 }
 
 function downloadNotice(status) {
