@@ -344,8 +344,15 @@ function generateThumb(path) {
   });
 }
 
+// The files the viewer steps through, as they were when it opened. The page
+// under it may load again (a download came in, the page was unlocked) in
+// another order; a tap on Keep must still mean the picture on screen.
+let lightboxFiles = [];
+const lightboxItem = () => lightboxFiles[state.gallery.lightboxIndex];
+
 function openLightbox(index) {
-  const items = state.gallery.items;
+  if (controls.galleryLightbox.hidden) lightboxFiles = state.gallery.items.slice();
+  const items = lightboxFiles;
   if (!items.length) {
     return;
   }
@@ -453,14 +460,14 @@ function stepLightbox(delta) {
     return;
   }
   const next = state.gallery.lightboxIndex + delta;
-  if (next < 0 || next >= state.gallery.items.length) {
+  if (next < 0 || next >= lightboxFiles.length) {
     return;
   }
   openLightbox(next);
 }
 
 function syncLightboxRating() {
-  const item = state.gallery.items[state.gallery.lightboxIndex];
+  const item = lightboxItem();
   const rating = item ? item.rating : null;
   controls.lightboxLike.classList.toggle("active", rating === "like");
   controls.lightboxLove.classList.toggle("active", rating === "love");
@@ -468,7 +475,7 @@ function syncLightboxRating() {
 }
 
 async function rateLightboxItem(rating) {
-  const item = state.gallery.items[state.gallery.lightboxIndex];
+  const item = lightboxItem();
   if (!item) {
     return;
   }
@@ -488,7 +495,7 @@ async function rateLightboxItem(rating) {
 
   const grid = state.currentMode === "downloads" ? el("dlArrivalsGrid")
     : state.currentMode !== "ranked" ? controls.galleryGrid : state.ranked.model != null ? el("modelGrid") : controls.rankedGrid;
-  const tile = grid.querySelector(`.gallery-tile[data-index="${state.gallery.lightboxIndex}"]`);
+  const tile = grid.querySelector(`.gallery-tile[data-index="${state.gallery.items.findIndex((entry) => entry.path === item.path)}"]`);
   if (tile) {
     tile.querySelector(".gallery-rating")?.remove();
     if (next) {

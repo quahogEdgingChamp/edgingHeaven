@@ -317,4 +317,6 @@ function resumeCurrentMode() {
   } else if (MODE_HANDLERS[mode]) {
     MODE_HANDLERS[mode].enter();
   }
+  // Locking took the viewer's clip away.
+  if (lightboxItem()?.kind === "video" && !controls.lightboxVideo.getAttribute("src")) openLightbox(state.gallery.lightboxIndex);
 }

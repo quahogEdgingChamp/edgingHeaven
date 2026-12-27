@@ -95,8 +95,8 @@ function syncMarkButton(button, path) {
 
 function syncMarkButtons() {
   syncMarkButton(controls.toktinderMarkButton, currentDeckItem("toktinder")?.path);
-  const lightboxItem = state.gallery.items[state.gallery.lightboxIndex];
-  syncMarkButton(controls.lightboxMark, lightboxItem?.path);
+  const viewed = lightboxItem();
+  syncMarkButton(controls.lightboxMark, viewed?.path);
 }
 
 function markFromToktinder() {
@@ -109,7 +109,7 @@ function markFromFeed() {
 }
 
 function markFromLightbox() {
-  const item = state.gallery.items[state.gallery.lightboxIndex];
+  const item = lightboxItem();
   if (item?.kind !== "video") return;
   markToggle(controls.lightboxVideo, item);
 }
