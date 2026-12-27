@@ -186,7 +186,17 @@ function syncImmersive() {
   wakeIdle();
 }
 
-function wakeIdle() {
+// Bound to every touch, move and key (16-workspace.js). A finger that lands
+// while the controls are faded only brings them back: it does not also press
+// a button nobody could see, or pause the clip.
+const FADING_CONTROLS = ".topbar, .act-row, .swipe-actions, .video-transport, .feed-item-actions";
+let wokenControls = [];
+
+function wakeIdle(event) {
+  if (event?.type === "pointerdown") {
+    const woke = event.pointerType !== "mouse" && document.body.classList.contains("idle");
+    wokenControls = woke ? [...document.querySelectorAll(FADING_CONTROLS)].filter((node) => getComputedStyle(node).opacity < 0.5) : [];
+  }
   document.body.classList.remove("idle");
   window.clearTimeout(idleTimer);
   // The Dangerous modes delete files, so their buttons stay put instead of fading.
@@ -194,11 +204,20 @@ function wakeIdle() {
   if (document.body.classList.contains("immersive") && !deletes) {
     idleTimer = window.setTimeout(() => {
       // Never hide the controls from under an open panel or a dragging finger.
-      if (!state.activeDrawer && !state.drag.active && !state.launcherOpen && !deletes) {
-        document.body.classList.add("idle");
-      }
+      if (state.activeDrawer || state.drag.active || state.launcherOpen || document.querySelector(".player-transport.is-held")) wakeIdle();
+      else document.body.classList.add("idle");
     }, 3200);
   }
+}
+
+function tapOnlyWoke() {
+  return wokenControls.length > 0;
+}
+
+function dropWakingClick(event) {
+  if (!wokenControls.some((node) => node.contains(event.target))) return;
+  event.stopPropagation();
+  event.preventDefault();
 }
 
 /* Keep the screen on while something is playing on its own. A phone that

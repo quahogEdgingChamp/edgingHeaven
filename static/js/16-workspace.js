@@ -132,7 +132,9 @@ function initWorkspace() {
 
   // Immersive chrome wakes on any interaction and fades when left alone.
   ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(type =>
-    window.addEventListener(type, wakeIdle, { passive: true }));
+    // Capture: the video bar keeps its touches to itself, and still counts.
+    window.addEventListener(type, wakeIdle, { passive: true, capture: true }));
+  window.addEventListener("click", dropWakingClick, true);
   LANDSCAPE_PHONE.addEventListener?.("change", syncImmersive);
   document.addEventListener("fullscreenchange", () => {
     // The browser's own Esc leaves fullscreen; leave focus with it.

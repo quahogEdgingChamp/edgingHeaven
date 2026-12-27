@@ -107,8 +107,10 @@ function appendFeedBatch() {
         rateFeedItem(index, "like", false);
         return;
       }
+      const onlyWoke = tapOnlyWoke();
       tapTimer = window.setTimeout(() => {
         tapTimer = 0;
+        if (onlyWoke) return;
         if (video.paused) {
           video.play().catch(() => {});
         } else {
