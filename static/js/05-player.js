@@ -546,10 +546,13 @@ class Player {
     sound?.addEventListener("click", () => {
       toggleVideoAudio();
       this.applyAudio();
+      if (!this.options.volumeKey) video.muted = !state.audioUnlocked;
       sync();
     });
     let shown = -1; // where the bar was last put, -1 once a finger moved it
     const letGo = () => {
+      // After a drag the arrow keys go back to what they did before it.
+      if (hold) seek.blur();
       hold = null;
       shown = -1;
       container.classList.remove("is-held");

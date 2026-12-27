@@ -704,6 +704,7 @@ function handleKeydown(event) {
   }
 
   if (!controls.galleryLightbox.hidden) {
+    if (key.startsWith("Arrow") && document.activeElement?.matches?.('input[type="range"]')) return;
     if (key === "Escape") {
       closeLightbox();
     } else if (key === "ArrowLeft") {

@@ -931,7 +931,7 @@ body.immersive .corner-0 { top: 70px; }
 }
 .mix-sound svg { width: 18px; height: 18px; }
 .mix-clip-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
-.mix-clip-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.mix-clip-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: var(--accent); }
 .mix-media.is-kept::after {
   content: ""; position: absolute; top: 50%; left: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px;
   pointer-events: none; background: var(--keep); z-index: 2;
@@ -2489,6 +2489,12 @@ body.immersive .survivor-done { padding: calc(58px + env(safe-area-inset-top)) 1
 .player-transport .pt-time,
 .player-transport .pt-duration { font-variant-numeric: tabular-nums; font-size: 0.8125rem; color: var(--on-media); }
 .player-transport .pt-seek { flex: 1; min-width: 0; }
+/* Under a clip opened big: gallery preview and cleanup viewer. */
+.clip-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--on-media); touch-action: none; }
+.cleanup-viewer .clip-bar { padding: 4px 8px 0; background: rgba(0, 0, 0, 0.6); }
+/* Under a finger the thumb grows, so it can be seen. */
+.is-held input[type="range"].transport-seek::-webkit-slider-thumb { transform: scale(1.4); }
+.is-held input[type="range"].transport-seek::-moz-range-thumb { transform: scale(1.4); }
 
 /* Double-tap jump badge: "+10 s" on the side that was tapped. */
 .player-jump {

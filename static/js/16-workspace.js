@@ -134,7 +134,7 @@ function initWorkspace() {
   ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(type =>
     // Capture: the video bar keeps its touches to itself, and still counts.
     window.addEventListener(type, wakeIdle, { passive: true, capture: true }));
-  window.addEventListener("click", dropWakingClick, true);
+  ["mousedown", "click"].forEach(type => window.addEventListener(type, dropWakingClick, true));
   LANDSCAPE_PHONE.addEventListener?.("change", syncImmersive);
   document.addEventListener("fullscreenchange", () => {
     // The browser's own Esc leaves fullscreen; leave focus with it.

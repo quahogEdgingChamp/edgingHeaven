@@ -214,6 +214,8 @@ function tapOnlyWoke() {
   return wokenControls.length > 0;
 }
 
+// Firefox sends mousedown as well, to whatever is there after the touch: the
+// bar that has just come back would jump the clip.
 function dropWakingClick(event) {
   if (!wokenControls.some((node) => node.contains(event.target))) return;
   event.stopPropagation();

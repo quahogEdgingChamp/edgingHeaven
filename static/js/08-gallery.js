@@ -374,21 +374,19 @@ function openLightbox(index) {
   syncLightboxRating();
 }
 
-// Touch: swipe sideways for the next file, down to close. The bottom of a
-// video is left alone so its own scrubber still works.
+// Touch: swipe sideways for the next file, down to close.
 function bindLightboxGestures() {
-  // The lightbox keeps the browser's own controls, so no transport bar; the
-  // player adds double-tap left/right to jump. A file that will not play is
-  // reported broken and the lightbox steps on (skipOnScreen).
-  attachPlayer(controls.lightboxVideo, { gestures: true });
+  // The app's own bar, under the clip: the browser's lies on the picture,
+  // fades, has to be tapped back first and jumps through the clip while it is
+  // dragged. A file that will not play is reported broken and the lightbox
+  // steps on (skipOnScreen).
+  const player = attachPlayer(controls.lightboxVideo, { gestures: true, transport: el("lightboxTransport") });
+  controls.lightboxVideo.addEventListener("click", (event) => player.tapToggle(event.clientX));
   const stage = controls.galleryLightbox.querySelector(".lightbox-media");
   let drag = null;
   const media = () => (controls.lightboxImage.hidden ? controls.lightboxVideo : controls.lightboxImage);
   stage.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" || event.target.closest("button")) {
-      return;
-    }
-    if (event.target.tagName === "VIDEO" && event.offsetY > event.target.clientHeight - 70) {
       return;
     }
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };

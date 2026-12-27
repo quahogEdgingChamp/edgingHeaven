@@ -297,6 +297,37 @@ with tempfile.TemporaryDirectory() as tmp:
             (function look() { low = Math.min(low, Number(s.value)); if (performance.now() < end) requestAnimationFrame(look); else done(low); })(); })""")
         check("a reload keeps the place on the bar", lowest > 2.5, lowest)
 
+        # ---- the clips opened big have the same bar ----
+        pg.evaluate("setMode('gallery'); state.settings.galleryKind = 'videos'; renderGallery(true)")
+        pg.wait_for_function("state.gallery.items.length > 1")
+        for name, opened, video, box in (
+            ("gallery preview", "openLightbox(0)", "lightboxVideo", "lightboxTransport"),
+            ("cleanup viewer", "closeLightbox(); setMode('dgrid'); openCleanupViewer({ ...state.library.videos[0], kind: 'video' }, { isMarked: () => false, onToggle() {} })", "cleanupViewerVideo", "cleanupViewerTransport"),
+        ):
+            pg.evaluate(opened)
+            pg.wait_for_function("(v) => el(v).readyState >= 2 && !el(v).paused", arg=video, timeout=15000)
+            pg.wait_for_timeout(300)
+            look = """([video, box]) => { const v = el(video), s = el(box).querySelector('input'), r = s.getBoundingClientRect(), c = v.getBoundingClientRect();
+                return { t: v.currentTime, bar: Number(s.value), max: Number(s.max), paused: v.paused, x: r.left, y: r.top + r.height / 2, w: r.width, h: r.height, below: r.top >= c.bottom - 1, native: v.controls }; }"""
+            one = pg.evaluate(look, [video, box])
+            pg.wait_for_timeout(400)
+            two = pg.evaluate(look, [video, box])
+            check(f"{name}: the app's own bar, under the clip", two["below"] and not two["native"] and two["h"] >= 44, two)
+            check(f"{name}: it follows the clip", two["bar"] > one["bar"] and abs(two["bar"] - two["t"]) < 0.35, (one, two))
+            touch("touchStart", two["x"] + two["w"] * 0.2, two["y"])
+            drag(two["x"] + two["w"] * 0.2, two["x"] + two["w"] * 0.6, two["y"], 8)
+            held = pg.evaluate(look, [video, box])
+            touch("touchEnd")
+            pg.wait_for_timeout(200)
+            let = pg.evaluate(look, [video, box])
+            check(f"{name}: the clip moves when the finger lets go", abs(held["t"] - held["bar"]) > 0.6 and abs(let["t"] - held["bar"]) < 0.5, (held, let))
+            check(f"{name}: the arrow keys are free again", pg.evaluate("document.activeElement.type") != "range")
+            tap(195, 300)
+            pg.wait_for_timeout(200)
+            check(f"{name}: a tap on the clip pauses it", pg.evaluate("(v) => el(v).paused", video))
+        pg.evaluate("closeCleanupViewer(); setMode('toktinder')")
+        pg.wait_for_function("controls.toktinderVideo.readyState >= 2 && !controls.toktinderVideo.paused", timeout=15000)
+
         # ---- full screen: controls that fade ----
         pg.evaluate("setFocusMode(true)")
         pg.wait_for_timeout(300)
