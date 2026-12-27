@@ -130,7 +130,7 @@ function renderRankedStats() {
   const seen = all.filter((item) => seenAt(item.path)).length;
 
   const tiles = [
-    { value: kept.length.toLocaleString(), label: `kept · ${keptPhotos.toLocaleString()} photos, ${(kept.length - keptPhotos).toLocaleString()} videos`, tone: "keep" },
+    { value: kept.length.toLocaleString(), label: `kept · ${plural(keptPhotos, "photo", "photos")}, ${plural(kept.length - keptPhotos, "video", "videos")}`, tone: "keep" },
     { value: loved.toLocaleString(), label: "loved — your top tier", tone: "love" },
     { value: thisWeek.toLocaleString(), label: "kept in the last 7 days", tone: "" },
     { value: formatBytes(keptBytes), label: "of files kept", tone: "" },
@@ -292,10 +292,9 @@ function renderRankedFolders() {
       state.settings.galleryFolders = (state.library.folders || []).filter((folder) =>
         row.model ? folder === row.model || folder.startsWith(`${row.model}/`) : !folder);
       state.folderCleared.gallery = false;
-      state.settings.galleryRatingFilter = "all";
+      clearGalleryFilters();
       invalidateMediaPools();
       renderFolderFilter("gallery");
-      syncSegmented(controls.galleryRatingFilter, "ratingFilter", "all");
       queueSettingsSave();
       setMode("gallery");
       renderGallery(true);

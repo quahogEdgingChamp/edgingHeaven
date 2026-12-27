@@ -98,8 +98,16 @@ function mediaUrl(path) {
   return `/media?path=${encodeURIComponent(path)}&v=4`;
 }
 
+// The browser's own words for "no connection" ("NetworkError when attempting
+// to fetch resource.") end up in messages; say it plainly.
+function reachServer(url, options) {
+  return fetch(url, options).catch(() => {
+    throw new Error("Could not reach the server. Check the connection and try again.");
+  });
+}
+
 async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await reachServer(url, { cache: "no-store" });
   const payload = await parseJsonResponse(response);
   if (response.status === 401 && payload?.locked) {
     showLockScreen();
@@ -112,7 +120,7 @@ async function fetchJson(url) {
 }
 
 async function postJson(url, payload) {
-  const response = await fetch(url, {
+  const response = await reachServer(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

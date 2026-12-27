@@ -333,12 +333,33 @@ class PlayStage {
   }
 
   pause() {
+    if (this.video.getAttribute("src")) this.leftAt = this.video.currentTime;
     this.video.pause();
   }
 
   resume() {
-    if (this.frozen || state.currentMode !== this.mode) return;
+    if (state.currentMode !== this.mode) return;
+    if (this.restore() || this.frozen) return;
     this.player.play();
+  }
+
+  // Leaving the mode, or locking the page, takes the file off the stage. Put
+  // the same one back where it was, or the stage stays black until the next.
+  restore() {
+    const isVideo = this.item?.kind === "video";
+    if (!this.item || (isVideo ? this.video : this.photo).getAttribute("src")) return false;
+    if (isVideo) {
+      this.player.load(this.item, {
+        loop: this.loop,
+        rate: this.rate,
+        autoplay: () => !this.frozen && state.currentMode === this.mode,
+        start: this.leftAt || 0,
+      });
+    } else {
+      this.photo.dataset.path = this.item.path;
+      this.photo.src = mediaUrl(this.item.path);
+    }
+    return true;
   }
 
   applyAudio() {

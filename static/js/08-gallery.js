@@ -3,6 +3,8 @@
    ========================================================================== */
 
 const GALLERY_PAGE_SIZE = 60;
+// Random keeps its order while you turn pages: path -> place.
+let galleryShuffle = new Map();
 
 function galleryItems() {
   const selected = normalizedFolderSelection("galleryFolders");
@@ -36,7 +38,9 @@ function galleryItems() {
   } else if (sort === "largest") {
     items.sort((a, b) => (b.size || 0) - (a.size || 0));
   } else if (sort === "random") {
-    shuffleArray(items);
+    // New files join in anywhere; the rest stay where they were.
+    items.forEach((item) => galleryShuffle.has(item.path) || galleryShuffle.set(item.path, Math.random()));
+    items.sort((a, b) => galleryShuffle.get(a.path) - galleryShuffle.get(b.path));
   } else {
     items.sort((a, b) => a.path.localeCompare(b.path));
   }
@@ -90,10 +94,23 @@ function observeGalleryTileSize() {
   state.gallery.sizeObserver.observe(controls.rankedGrid);
 }
 
+// Coming from elsewhere to see certain files: nothing left over from an
+// earlier look may hide them.
+function clearGalleryFilters() {
+  window.clearTimeout(state.gallery.searchTimer);
+  state.gallery.search = "";
+  controls.gallerySearch.value = "";
+  state.settings.galleryKind = "all";
+  state.settings.galleryRatingFilter = "all";
+  syncSegmented(controls.galleryKind, "galleryKind", "all");
+  syncSegmented(controls.galleryRatingFilter, "ratingFilter", "all");
+}
+
 function renderGallery(resetPage) {
   observeGalleryTileSize();
   syncGalleryTileSize();
 
+  if (resetPage) galleryShuffle = new Map();
   // A 12,000-tile grid is not a grid, it is a stall. Page it, and let the
   // browser fetch each tile only when it scrolls close.
   state.gallery.items = galleryItems();
@@ -327,8 +344,15 @@ function generateThumb(path) {
   });
 }
 
+// The files the viewer steps through, as they were when it opened. The page
+// under it may load again (a download came in, the page was unlocked) in
+// another order; a tap on Keep must still mean the picture on screen.
+let lightboxFiles = [];
+const lightboxItem = () => lightboxFiles[state.gallery.lightboxIndex];
+
 function openLightbox(index) {
-  const items = state.gallery.items;
+  if (controls.galleryLightbox.hidden) lightboxFiles = state.gallery.items.slice();
+  const items = lightboxFiles;
   if (!items.length) {
     return;
   }
@@ -434,14 +458,14 @@ function stepLightbox(delta) {
     return;
   }
   const next = state.gallery.lightboxIndex + delta;
-  if (next < 0 || next >= state.gallery.items.length) {
+  if (next < 0 || next >= lightboxFiles.length) {
     return;
   }
   openLightbox(next);
 }
 
 function syncLightboxRating() {
-  const item = state.gallery.items[state.gallery.lightboxIndex];
+  const item = lightboxItem();
   const rating = item ? item.rating : null;
   controls.lightboxLike.classList.toggle("active", rating === "like");
   controls.lightboxLove.classList.toggle("active", rating === "love");
@@ -449,7 +473,7 @@ function syncLightboxRating() {
 }
 
 async function rateLightboxItem(rating) {
-  const item = state.gallery.items[state.gallery.lightboxIndex];
+  const item = lightboxItem();
   if (!item) {
     return;
   }
@@ -459,6 +483,7 @@ async function rateLightboxItem(rating) {
     await postJson("/api/rating", { path: item.path, rating: next });
   } catch (error) {
     console.error(error);
+    toast("Could not save that rating. Check the connection and try again.");
     return;
   }
 
@@ -468,7 +493,7 @@ async function rateLightboxItem(rating) {
 
   const grid = state.currentMode === "downloads" ? el("dlArrivalsGrid")
     : state.currentMode !== "ranked" ? controls.galleryGrid : state.ranked.model != null ? el("modelGrid") : controls.rankedGrid;
-  const tile = grid.querySelector(`.gallery-tile[data-index="${state.gallery.lightboxIndex}"]`);
+  const tile = grid.querySelector(`.gallery-tile[data-index="${state.gallery.items.findIndex((entry) => entry.path === item.path)}"]`);
   if (tile) {
     tile.querySelector(".gallery-rating")?.remove();
     if (next) {

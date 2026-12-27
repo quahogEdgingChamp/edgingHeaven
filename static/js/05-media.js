@@ -122,10 +122,28 @@ function reportBrokenMedia(path) {
   state.brokenPaths.add(path);
   state.brokenStreak += 1;
   state.brokenCount += 1;
+  const kind = (state.library.videos || []).some((item) => item.path === path) ? "video" : "photo";
+  const item = (state.library[kind === "video" ? "videos" : "images"] || []).find((entry) => entry.path === path);
   removeLibraryItem(path);
   syncBrokenSummary();
-  postJson("/api/broken", { path }).catch((error) => console.debug("broken report failed", error));
+  confirmBroken(path, item && { ...item, kind });
   return true;
+}
+
+// A phone that lost its link fails every file, retry or not. Only when the
+// server can still hand the file out is the file itself the problem; without
+// an answer (or locked) it goes back into the library.
+async function confirmBroken(path, item) {
+  const answer = await fetch(mediaUrl(path), { headers: { Range: "bytes=0-0" }, cache: "no-store" }).catch(() => null);
+  answer?.body?.cancel().catch(() => {});
+  if (answer && answer.status !== 401) {
+    postJson("/api/broken", { path }).catch((error) => console.debug("broken report failed", error));
+    return;
+  }
+  state.brokenPaths.delete(path);
+  state.brokenCount = Math.max(0, state.brokenCount - 1);
+  if (item) restoreLibraryItem({ item, updatedAt: state.library.updatedAt });
+  syncBrokenSummary();
 }
 
 function noteMediaLoaded() {

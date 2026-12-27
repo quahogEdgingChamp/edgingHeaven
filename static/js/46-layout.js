@@ -111,9 +111,17 @@ function filterModeList() {
 function searchFiles() {
   const words = el("launcherSearch").value.trim();
   closeModeLauncher();
-  setMode("gallery");
+  // The whole library, whatever the Gallery was narrowed to.
+  clearGalleryFilters();
+  state.settings.galleryFolders = [];
+  state.folderCleared.gallery = false;
+  invalidateMediaPools();
+  renderFolderFilter("gallery");
+  queueSettingsSave();
   controls.gallerySearch.value = words;
-  controls.gallerySearch.dispatchEvent(new Event("input", { bubbles: true }));
+  state.gallery.search = words;
+  setMode("gallery");
+  renderGallery(true);
 }
 
 function bindModeSearch() {

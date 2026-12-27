@@ -23,6 +23,7 @@ function modelFolders(model) {
 }
 
 function openModelPage(model) {
+  if (state.currentMode === "ranked" && state.ranked.model == null) state.ranked.scroll = el("rankedScroller").scrollTop;
   state.ranked.model = model;
   renderRanked();
   el("rankedScroller").scrollTo(0, 0);
@@ -31,6 +32,8 @@ function openModelPage(model) {
 function closeModelPage() {
   state.ranked.model = null;
   renderRanked();
+  // Back to the place in the list it was opened from.
+  el("rankedScroller").scrollTo(0, state.ranked.scroll || 0);
 }
 
 async function renderModelPage(model) {
@@ -53,7 +56,7 @@ async function renderModelPage(model) {
   const ranked = items.filter((item) => duelRating(item.path).n).length;
   const moments = items.reduce((sum, item) => sum + (marksFor(item.path)?.length || 0), 0);
   const tiles = [
-    { value: items.length.toLocaleString(), label: `files · ${(items.length - videos).toLocaleString()} photos, ${videos.toLocaleString()} videos` },
+    { value: items.length.toLocaleString(), label: `${items.length === 1 ? "file" : "files"} · ${plural(items.length - videos, "photo", "photos")}, ${plural(videos, "video", "videos")}` },
     { value: kept.length.toLocaleString(), label: `kept · ${items.length ? formatPercent(kept.length / items.length) : "--"} of this model`, tone: "keep" },
     { value: loved.toLocaleString(), label: "loved", tone: "love" },
     { value: items.length ? formatPercent(seen / items.length) : "--", label: "looked at" },
@@ -128,7 +131,7 @@ function bindModelPage() {
   el("modelSpotlight").addEventListener("click", () => playModelInSpotlight(state.ranked.model));
   el("modelGallery").addEventListener("click", () => {
     const model = state.ranked.model;
-    state.settings.galleryRatingFilter = "all";
+    clearGalleryFilters();
     modelModeWith("gallery", model);
     renderGallery(true);
   });
