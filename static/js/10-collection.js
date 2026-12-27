@@ -292,10 +292,9 @@ function renderRankedFolders() {
       state.settings.galleryFolders = (state.library.folders || []).filter((folder) =>
         row.model ? folder === row.model || folder.startsWith(`${row.model}/`) : !folder);
       state.folderCleared.gallery = false;
-      state.settings.galleryRatingFilter = "all";
+      clearGalleryFilters();
       invalidateMediaPools();
       renderFolderFilter("gallery");
-      syncSegmented(controls.galleryRatingFilter, "ratingFilter", "all");
       queueSettingsSave();
       setMode("gallery");
       renderGallery(true);

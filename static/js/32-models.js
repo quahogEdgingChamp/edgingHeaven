@@ -128,7 +128,7 @@ function bindModelPage() {
   el("modelSpotlight").addEventListener("click", () => playModelInSpotlight(state.ranked.model));
   el("modelGallery").addEventListener("click", () => {
     const model = state.ranked.model;
-    state.settings.galleryRatingFilter = "all";
+    clearGalleryFilters();
     modelModeWith("gallery", model);
     renderGallery(true);
   });

@@ -3,6 +3,8 @@
    ========================================================================== */
 
 const GALLERY_PAGE_SIZE = 60;
+// Random keeps its order while you turn pages: path -> place.
+let galleryShuffle = new Map();
 
 function galleryItems() {
   const selected = normalizedFolderSelection("galleryFolders");
@@ -36,7 +38,9 @@ function galleryItems() {
   } else if (sort === "largest") {
     items.sort((a, b) => (b.size || 0) - (a.size || 0));
   } else if (sort === "random") {
-    shuffleArray(items);
+    // New files join in anywhere; the rest stay where they were.
+    items.forEach((item) => galleryShuffle.has(item.path) || galleryShuffle.set(item.path, Math.random()));
+    items.sort((a, b) => galleryShuffle.get(a.path) - galleryShuffle.get(b.path));
   } else {
     items.sort((a, b) => a.path.localeCompare(b.path));
   }
@@ -90,10 +94,23 @@ function observeGalleryTileSize() {
   state.gallery.sizeObserver.observe(controls.rankedGrid);
 }
 
+// Coming from elsewhere to see certain files: nothing left over from an
+// earlier look may hide them.
+function clearGalleryFilters() {
+  window.clearTimeout(state.gallery.searchTimer);
+  state.gallery.search = "";
+  controls.gallerySearch.value = "";
+  state.settings.galleryKind = "all";
+  state.settings.galleryRatingFilter = "all";
+  syncSegmented(controls.galleryKind, "galleryKind", "all");
+  syncSegmented(controls.galleryRatingFilter, "ratingFilter", "all");
+}
+
 function renderGallery(resetPage) {
   observeGalleryTileSize();
   syncGalleryTileSize();
 
+  if (resetPage) galleryShuffle = new Map();
   // A 12,000-tile grid is not a grid, it is a stall. Page it, and let the
   // browser fetch each tile only when it scrolls close.
   state.gallery.items = galleryItems();
@@ -461,6 +478,7 @@ async function rateLightboxItem(rating) {
     await postJson("/api/rating", { path: item.path, rating: next });
   } catch (error) {
     console.error(error);
+    toast("Could not save that rating. Check the connection and try again.");
     return;
   }
 

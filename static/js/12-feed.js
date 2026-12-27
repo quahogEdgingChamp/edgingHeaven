@@ -229,6 +229,7 @@ async function rateFeedItem(index, rating, advance = true) {
     await postJson("/api/rating", { path: item.path, rating });
   } catch (error) {
     console.error(error);
+    toast("Could not save that rating. Check the connection and try again.");
     return;
   }
   recordRating(item.path, rating, item);
