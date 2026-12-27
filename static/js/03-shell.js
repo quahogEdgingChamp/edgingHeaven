@@ -170,7 +170,10 @@ function syncFocusMode() {
     button.classList.toggle("active", state.focusMode);
   });
   syncImmersive();
+  // Options that stood beside the picture would lie on it in full screen.
+  if (state.focusMode && DOCK_QUERY.matches) state.activeDrawer = null;
   syncDrawers();
+  if (!state.focusMode) restorePanel(state.currentMode);
 }
 
 /* Immersive layout: focus mode, or a phone held sideways in a stage mode.
