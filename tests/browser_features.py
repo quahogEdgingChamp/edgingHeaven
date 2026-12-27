@@ -413,9 +413,11 @@ with tempfile.TemporaryDirectory(prefix="heaven-features-") as tmp:
         bad = videos[-1]["path"]
         page.route(lambda u: "/media?" in u and parse_qs(urlsplit(u).query).get("path") == [bad],
                    lambda route: route.fulfill(status=200, content_type="video/webm", body=b"\x00not a video" * 512))
-        page.evaluate("() => { state.settings.mosaicIncludePhotos = false; invalidateMediaPools(); setMode('mosaic'); }")
+        # Out of the library while Mosaic fills, or it may draw the bad file by itself first.
+        page.evaluate(f"() => {{ window.badFile = state.library.videos.find(i => i.path === {json.dumps(bad)}); state.library.videos = state.library.videos.filter(i => i !== badFile);"
+                      " state.settings.mosaicIncludePhotos = false; invalidateMediaPools(); setMode('mosaic'); }")
         page.wait_for_function("state.mosaic.tiles.length && state.mosaic.tiles.every(t => t.video.getAttribute('src'))", timeout=10000)
-        page.evaluate(f"() => {{ const t = state.mosaic.tiles[0]; window.clearTimeout(t.timer); t.player.load(state.library.videos.find(i => i.path === {json.dumps(bad)}), {{ loop: true }}); }}")
+        page.evaluate("() => { state.library.videos.push(badFile); const t = state.mosaic.tiles[0]; window.clearTimeout(t.timer); t.player.load(badFile, { loop: true }); }")
         page.wait_for_function(f"state.brokenPaths.has({json.dumps(bad)}) && state.mosaic.tiles[0].video.dataset.path && state.mosaic.tiles[0].video.dataset.path !== {json.dumps(bad)}", timeout=10000)
         check("a Mosaic tile that cannot decode is reported broken and swapped", True)
         page.unroute_all()

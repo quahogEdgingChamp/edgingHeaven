@@ -3153,6 +3153,7 @@ html.soft .lock-pad .lock-ok { background: var(--accent); }
   .mode-group h3 { padding: 0 10px; margin-bottom: 6px; font-size: 1rem; color: var(--text); }
   .mode-list { grid-template-columns: minmax(0, 1fr); }
   .mode-link { min-height: 38px; gap: 11px; padding: 0 10px; }
+  .mode-link span { flex: none; }
   .mode-link small { display: block; min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-size: 0.8125rem; font-weight: 450; white-space: nowrap; text-overflow: ellipsis; }
   html.soft #modeLauncher { align-items: flex-start; padding: var(--head-h) 0 0; background: rgb(0 0 0 / 0.45); }
   html.soft #modeLauncher .launcher-sheet { width: 100%; max-width: none; max-height: calc(100dvh - var(--head-h) - 20px); padding: 14px max(20px, calc(50% - 700px)) 24px; border-radius: 0 0 22px 22px; }
