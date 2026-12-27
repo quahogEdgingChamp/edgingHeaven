@@ -325,6 +325,8 @@ function bindBeat() {
     startBeat();
     closeDrawers();
   });
+  // Firefox has no vibration, on Android neither: no switch that does nothing.
+  document.querySelector('[data-setting="beatVibrate"]').hidden = !navigator.vibrate;
   el("beatPreview").addEventListener("click", () => {
     const context = audioContext();
     if (!context) return;
