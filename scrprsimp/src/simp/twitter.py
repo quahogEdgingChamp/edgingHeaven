@@ -351,6 +351,7 @@ def twitter_model(client: httpx.Client, cfg: Config, model: str, rule: TwitterRu
         batch = download_direct_batch(client, links, dest, cfg, index, model=model, only=rule.only, budget=budget,
                                       fetch={f.key: (f.url, f.save_as) for f in new})
         result.ok += batch.ok
+        result.better += batch.better
         result.skipped += batch.skipped + (len(files) - len(new))
         result.failed.extend(batch.failed)
         if batch.full:
@@ -365,6 +366,7 @@ def twitter_model(client: httpx.Client, cfg: Config, model: str, rule: TwitterRu
     console.print(
         f"  twitter done: [green]{result.ok} new[/] / {result.skipped} had already / "
         f"[red]{len(result.failed)} failed[/] · {pages} pages, {seen_files} files looked at"
+        + (f" · {result.better} smaller copies replaced by their full size" if result.better else "")
     )
     for link, why in result.failed[:20]:
         console.print(f"    failed {link.url}: {why}", markup=False, highlight=False)

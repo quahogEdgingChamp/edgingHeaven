@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from urllib.parse import urlparse
+
+from .fullsize import fullsize_url
 
 # Hosts cyberdrop-dl (and gallery-dl) usually handle well.
 CDL_HOST_HINTS = (
@@ -91,16 +93,13 @@ class MediaLink:
     prefer_cdl: bool = False
     # 1-based XenForo thread page where this link was found (None if unknown)
     thread_page: int | None = None
+    # The picture's address as the post has it, when url is the original's
+    # address worked out from it (fullsize.py). Tried when url does not work.
+    posted: str = ""
 
 
 def with_thread_page(link: MediaLink, page: int) -> MediaLink:
-    return MediaLink(
-        url=link.url,
-        kind=link.kind,
-        source=link.source,
-        prefer_cdl=link.prefer_cdl,
-        thread_page=page,
-    )
+    return replace(link, thread_page=page)
 
 
 _EXT_RE = re.compile(r"\.([a-z0-9]{2,5})(?:$|\?|#)", re.I)
@@ -149,6 +148,10 @@ def classify_url(
 ) -> MediaLink | None:
     if not url or url.startswith(("javascript:", "data:", "#", "mailto:")):
         return None
+    full = fullsize_url(url)
+    if full != url:
+        link = classify_url(full, source, exclude_extensions=exclude_extensions)
+        return replace(link, posted=url) if link else None
 
     if is_excluded_ext(url, exclude_extensions):
         return None
@@ -158,8 +161,13 @@ def classify_url(
     path = parsed.path.lower()
     ext = _ext(url)
 
+    # XenForo's own previews of attachments, about 150 px wide. The picture
+    # itself is behind the /attachments/<name>.<id>/ link around them.
+    if "/data/attachments/" in path:
+        return None
+
     # Forum attachments
-    if "/attachments/" in path or "/data/attachments/" in path:
+    if "/attachments/" in path:
         kind = MediaKind.VIDEO if ext in VIDEO_EXT else MediaKind.IMAGE if ext in IMAGE_EXT else MediaKind.ATTACHMENT
         return MediaLink(url=url, kind=kind, source="attachment", prefer_cdl=False)
 
@@ -200,13 +208,16 @@ def is_wanted(link: MediaLink, want_images: bool, want_videos: bool) -> bool:
 
 
 def link_to_dict(link: MediaLink) -> dict:
-    return {
+    row = {
         "url": link.url,
         "kind": link.kind.value,
         "source": link.source,
         "prefer_cdl": link.prefer_cdl,
         "thread_page": link.thread_page,
     }
+    if link.posted:
+        row["posted"] = link.posted
+    return row
 
 
 def links_from_rows(
@@ -216,7 +227,8 @@ def links_from_rows(
 ) -> list[MediaLink]:
     """Rebuild links saved with link_to_dict (or bare URL strings).
 
-    URLs are re-classified so host-list changes apply to saved state.
+    URLs are re-classified so changes to the host lists and to the full-size
+    rules apply to saved state.
     """
     links: list[MediaLink] = []
     for row in rows:
@@ -233,5 +245,7 @@ def links_from_rows(
             continue
         if row.get("thread_page"):
             link = with_thread_page(link, int(row["thread_page"]))
+        if row.get("posted") and not link.posted:
+            link = replace(link, posted=row["posted"])
         links.append(link)
     return links

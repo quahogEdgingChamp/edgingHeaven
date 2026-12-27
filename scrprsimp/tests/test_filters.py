@@ -157,12 +157,13 @@ def _link(url, page=1):
 
 
 def test_link_types():
-    assert link_type(_link("https://jpg5.su/img/abc")) == "images"  # viewer page of an image host
+    assert link_type(_link("https://imgbox.com/abc")) == "images"  # viewer page of an image host
     assert link_type(_link("https://simpcity.cr/attachments/clip-mp4.5/")) is None  # shows when fetched
     assert link_type(_link("https://cdn.bunkr.ru/x.mp4")) == "videos"
     assert link_type(_link("https://bunkr.cr/a/album")) is None  # albums: cyberdrop-dl sorts them
     assert link_type(_link("https://turbo.cr/v/abc")) == "videos"
     assert link_type(_link("https://goonbox.cr/img/abc")) is None  # goonbox has pictures too
+    assert link_type(_link("https://jpg5.su/img/abc")) is None  # one of its old names
 
 
 def test_only_videos_and_newest_first():

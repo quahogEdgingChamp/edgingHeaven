@@ -26,6 +26,14 @@ def complete_files(folder: Path):
                 yield path
 
 
+def swap_in(incoming: Path, dest: Path) -> None:
+    """Put incoming in the place of dest, with dest's name and date: ratings
+    go by the path and "newest first" by the date, so neither changes."""
+    before = dest.stat()
+    os.utime(incoming, ns=(before.st_atime_ns, before.st_mtime_ns))
+    incoming.replace(dest)
+
+
 class ContentIndex:
     def __init__(self, path: Path, folder: Path):
         self.path, self.folder = path, folder
@@ -65,6 +73,21 @@ class ContentIndex:
         self._remember(path, digest, stamp)
         return digest
 
+    def _same(self, size: int, digest: str):
+        """Files here with exactly these contents (call it holding the lock)."""
+        if self._sizes is None:
+            self._sizes = {}
+            for path in complete_files(self.folder):
+                self._sizes.setdefault(path.stat().st_size, set()).add(path)
+        for other in sorted(self._sizes.get(size, ())):
+            try:
+                if other.is_symlink() or other.stat().st_size != size:
+                    continue
+                if self._hash(other) == digest and other.is_file():
+                    yield other
+            except FileNotFoundError:
+                continue
+
     def finish(self, incoming: Path, dest: Path, digest: str | None = None) -> tuple[Path, bool]:
         """Publish a complete file, or remove only its new duplicate. Atomic per model."""
         if not dest.resolve().is_relative_to(self.folder.resolve()):
@@ -72,19 +95,9 @@ class ContentIndex:
         digest = digest or sha256_file(incoming)
         size = incoming.stat().st_size
         with self._lock:
-            if self._sizes is None:
-                self._sizes = {}
-                for path in complete_files(self.folder):
-                    self._sizes.setdefault(path.stat().st_size, set()).add(path)
-            for other in sorted(self._sizes.get(size, ())):
-                try:
-                    if other.is_symlink() or other.stat().st_size != size:
-                        continue
-                    if self._hash(other) == digest and other.is_file():
-                        incoming.unlink()
-                        return other, True
-                except FileNotFoundError:
-                    continue
+            for other in self._same(size, digest):
+                incoming.unlink()
+                return other, True
             # Never overwrite an existing file, even when its name and size match.
             original = dest
             counter = 0
@@ -96,3 +109,21 @@ class ContentIndex:
             self._sizes.setdefault(size, set()).add(dest)
             self._remember(dest, digest, self._stamp(dest))
             return dest, False
+
+    def replace(self, incoming: Path, dest: Path, digest: str) -> Path:
+        """Put a better version of the picture at dest in its place (swap_in).
+        When that exact file is already here under another name, dest stays as
+        it is and incoming is dropped. Returns the file with these contents."""
+        if not dest.resolve().is_relative_to(self.folder.resolve()):
+            raise RuntimeError(f"Destination escapes the model folder: {dest}")
+        size = incoming.stat().st_size
+        with self._lock:
+            for other in self._same(size, digest):
+                incoming.unlink()
+                return other
+            old_size = dest.stat().st_size
+            swap_in(incoming, dest)
+            self._sizes.get(old_size, set()).discard(dest)
+            self._sizes.setdefault(size, set()).add(dest)
+            self._remember(dest, digest, self._stamp(dest))
+            return dest

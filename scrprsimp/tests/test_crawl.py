@@ -4,7 +4,7 @@ import pytest
 import simp.net as net
 import simp.thread as thread
 from simp.config import Config
-from simp.thread import crawl_thread
+from simp.thread import crawl_thread, extract_media_from_html
 
 THREAD = "https://simpcity.cr/threads/model.123/"
 
@@ -169,17 +169,36 @@ def test_picture_linked_to_a_cdl_host_is_fetched_once(cfg):
     assert _urls(html, cfg) == ["https://goonbox.cr/img/AelMId", "https://bunkr.cr/a/album1"]
 
 
-def test_picture_linked_to_itself_or_a_direct_host_is_kept(cfg):
+def test_picture_linked_to_itself_is_one_file(cfg):
     html = (
         '<article class="message-body">'
-        # a thumbnail linked to its full size on a cyberdrop-dl host: one file
+        # a thumbnail linked to its full size: one file
         '<a href="https://goonbox.cr/i/Y.jpg"><img class="bbImage" src="https://goonbox.cr/i/Y.md.jpg"></a>'
-        # an image-host page simp resolves itself: the index keeps these apart
-        '<a href="https://jpg6.su/img/Z"><img class="bbImage" src="https://jpg6.su/images/Z.jpg"></a>'
+        '<a href="https://pbs.twimg.com/media/T.jpg?name=orig"><img class="bbImage" src="https://pbs.twimg.com/media/T.jpg"></a>'
         "</article>"
     )
-    assert _urls(html, cfg) == [
-        "https://goonbox.cr/i/Y.jpg",
-        "https://jpg6.su/images/Z.jpg",
-        "https://jpg6.su/img/Z",
+    assert _urls(html, cfg) == ["https://goonbox.cr/i/Y.jpg", "https://pbs.twimg.com/media/T.jpg?name=orig"]
+
+
+def test_preview_inside_a_link_is_not_a_picture_of_its_own(cfg):
+    """The link gives the real thing. If simp has to fetch it itself, the
+    picture in the post is what is left when that fails."""
+    html = (
+        '<article class="message-body">'
+        '<a href="https://imgbox.com/Z"><img class="bbImage" src="https://thumbs2.imgbox.com/a/b/Z_t.jpg"></a>'
+        # a forum attachment around XenForo's own 150 px copy
+        '<a class="file-preview js-lbImage" href="/attachments/photo-jpg.12/">'
+        '<img src="https://simp6.cuckcapital.cr/simpo/data/attachments/1/12-abc.jpg?hash=x"></a>'
+        # a video around its cover
+        '<a href="https://host.example/clip.mp4"><img class="bbImage" src="https://host.example/cover.jpg"></a>'
+        # a page simp knows nothing about: the picture is all there is
+        '<a href="https://blog.example/post"><img class="bbImage" src="https://host.example/alone.jpg"></a>'
+        "</article>"
+    )
+    links = extract_media_from_html(html, THREAD, cfg)
+    assert [(l.url, l.posted) for l in links] == [
+        ("https://imgbox.com/Z", "https://images2.imgbox.com/a/b/Z_o.jpg"),
+        ("https://simpcity.cr/attachments/photo-jpg.12/", ""),
+        ("https://host.example/clip.mp4", ""),
+        ("https://host.example/alone.jpg", ""),
     ]

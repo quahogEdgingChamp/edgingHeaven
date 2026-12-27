@@ -4,6 +4,7 @@ import base64
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -14,7 +15,9 @@ from rich.console import Console
 from .archives import link_excludes
 from .config import Config
 from .filters import PageSpec, describe_pages
+from .fullsize import fullsize_url
 from .hosts import (
+    MediaKind,
     MediaLink,
     classify_url,
     is_excluded_ext,
@@ -72,18 +75,6 @@ def _unwrap_redirect(url: str) -> str:
     return url
 
 
-def _fullsize_image_url(url: str) -> str:
-    """Prefer original over .md/.th thumbnails on jpg*/simp CDN hosts."""
-    for needle in (".md.", ".th.", ".md/", ".th/"):
-        if needle in url:
-            url = url.replace(".md.", ".").replace(".th.", ".")
-            url = url.replace(".md/", "/").replace(".th/", "/")
-    # common pattern: file.md.jpg → file.jpg
-    url = re.sub(r"\.md\.(jpe?g|png|webp|gif)$", r".\1", url, flags=re.I)
-    url = re.sub(r"\.th\.(jpe?g|png|webp|gif)$", r".\1", url, flags=re.I)
-    return url
-
-
 def extract_media_from_html(
     html: str,
     page_url: str,
@@ -94,18 +85,20 @@ def extract_media_from_html(
     soup = BeautifulSoup(html, "lxml")
     found: list[MediaLink] = []
     seen: set[str] = set()
-    # Pictures that only preview a link cyberdrop-dl downloads (see below).
+    # Pictures that only preview the link around them (see below), and for
+    # the links simp fetches itself, the preview to fall back on.
     previews: set[str] = set()
+    fallback: dict[str, str] = {}
     excludes = link_excludes(cfg)
 
-    def normalize(raw_url: str) -> str:
-        return _fullsize_image_url(_unwrap_redirect(absolute_url(page_url, raw_url)))
+    def address(raw_url: str) -> str:
+        return _unwrap_redirect(absolute_url(page_url, raw_url))
 
     def resolve(raw_url: str, source: str) -> MediaLink | None:
         if not raw_url:
             return None
-        url = normalize(raw_url)
-        if url in previews or is_excluded_ext(url, excludes):
+        url = address(raw_url)
+        if fullsize_url(url) in previews or is_excluded_ext(url, excludes):
             return None
         link = classify_url(url, source=source, exclude_extensions=excludes)
         if not link or not is_wanted(link, cfg.download.images, cfg.download.videos):
@@ -117,6 +110,8 @@ def extract_media_from_html(
         if not link or link.url in seen:
             return
         seen.add(link.url)
+        if not link.posted and link.url in fallback:
+            link = replace(link, posted=fallback[link.url])
         found.append(with_thread_page(link, thread_page))
 
     def image_src(img: Tag) -> str:
@@ -137,15 +132,22 @@ def extract_media_from_html(
         parent = img.parent
         return parent.get("href", "") if parent and parent.name == "a" else ""
 
-    # A picture linked to a host cyberdrop-dl handles (a goonbox.cr/img page
-    # around its simp6.cuckcapital.cr file, an album around its cover) is that
-    # link's own file: fetching both put every picture on the drive twice, once
-    # in the model folder, once in "... (GoonBox)". Only the link is kept.
+    # A picture inside a link to a photo or video shows what that link gives:
+    # a goonbox.cr/img page around its own file, an album around its cover, an
+    # imgbox page or a forum attachment around a 150 px preview. Fetching both
+    # put a picture on the drive twice, often once blurry. Only the link is
+    # kept; if simp fetches it itself and it fails, the picture is tried.
     for body in bodies:
         for img in body.select(images):
             src, target = image_src(img), resolve(wrapping_href(img), "bbimage-link")
-            if src and target and target.prefer_cdl and normalize(src) != target.url:
-                previews.add(normalize(src))
+            if not src or not target:
+                continue
+            shown = fullsize_url(address(src))
+            if shown == target.url:
+                continue
+            previews.add(shown)
+            if target.kind == MediaKind.IMAGE and not target.prefer_cdl and classify_url(shown, exclude_extensions=excludes):
+                fallback.setdefault(target.url, shown)
 
     for body in bodies:
         # Native / lightbox images
@@ -204,9 +206,9 @@ def _load_crawl_cache(path: Path, cfg: Config) -> dict | None:
     except ValueError:
         return None
     links = links_from_rows(data.get("links", []), exclude_extensions=link_excludes(cfg))
-    data["links"] = [
+    data["links"] = _unique([
         l for l in links if is_wanted(l, cfg.download.images, cfg.download.videos)
-    ]
+    ])
     return data
 
 

@@ -3,3 +3,4 @@ beautifulsoup4>=4.12
 lxml>=5.0
 rich>=13.0
 browser-cookie3>=0.19
+imagesize>=2.0.1

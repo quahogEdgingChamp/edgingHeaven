@@ -360,6 +360,12 @@ python3 server.py --media-dir "/path/to/media" --host 0.0.0.0 --port 8420 --data
   images arrive one by one; files fetched by cyberdrop-dl (Bunkr, PixelDrain, …)
   arrive together when that stage of the job ends, because they are checked for
   duplicates first in `<drive>/.<library>.simp-incoming/`, outside the library
+- **Full size:** simp fetches the original of a picture where a post shows a smaller
+  copy (Twitter, WordPress' proxy, reddit, image hosts), and replaces smaller copies
+  from earlier downloads where they are, so their ratings stay. Previews that
+  Telegram exports, Instagram savers and albums keep next to the real photo are left
+  out. A replaced picture can look old on a device for up to an hour (its cache).
+  Details: [Full size](scrprsimp/README.md#full-size-not-the-copy-in-the-post)
 - **No duplicate copies:** a new file identical (same bytes, SHA-256) to one
   already in that model's folder is not kept, whatever its name or URL. Each
   model is checked on its own; the same photo under two models stays in both.

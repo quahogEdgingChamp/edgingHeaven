@@ -226,6 +226,56 @@ def test_zip_gives_only_real_photos_and_videos(sandboxed, tmp_path):
     assert not list(tmp_path.rglob("deep.jpg"))
 
 
+BIG = JPG + os.urandom(3000)
+COVER = JPG[:500]
+
+
+@pytest.mark.parametrize("files,copies", [
+    # Telegram Desktop: <name>_thumb.jpg beside photos, files and videos
+    (["photos/photo_1@01.jpg", "photos/photo_1@01_thumb.jpg"], {1: 0}),
+    (["files/a.png", "files/a.png_thumb.jpg", "files/b.mp4", "files/b.mp4_thumb.jpg"], {1: 0, 3: 2}),
+    # 4K Stogram: a folder of previews beside the pictures and their subfolders
+    (["me/x.jpg", "me/reels/y.mp4", "me/.thumb.stogram/x.jpg", "me/.thumb.stogram/y.jpg"], {2: 0, 3: 1}),
+    (["me\\.thumb.stogram\\x.jpg", "me\\x.jpg"], {0: 1}),
+    # copies image hosts make, and sizes in names (the ones below half the pixels)
+    (["a.jpg", "a.md.jpg", "a.th.jpg"], {1: 0, 2: 0}),
+    (["2900x4000_0123456789abcdef.jpg", "s - 300x300_0123456789abcdef.jpg", "3024x4032_0123456789abcdef.jpg"], {1: 2}),
+    # no full file: the preview is all there is
+    (["photos/photo_1@01_thumb.jpg", "me/.thumb.stogram/x.jpg", "b.md.jpg", "300x300_0123456789abcdef.jpg"], {}),
+    # the same names, but not a copy and its original
+    (["one/a.jpg", "two/a_thumb.jpg"], {}),
+    (["other/x.jpg", "me/.thumb.stogram/x.jpg"], {}),
+    (["me/1.jpg", "Thumbelina/1.jpg"], {}),
+    (["a_thumb.mp4", "a.mp4"], {}),
+    (["IMG_1.jpg", "IMG_1 (2).jpg", "sub/IMG_1.jpg"], {}),
+    (["3024x4032_0123456789abcdef.jpg", "300x300_fedcba9876543210.jpg"], {}),
+])
+def test_small_copies(files, copies):
+    sizes = [10 if i in copies else 1000 + i for i in range(len(files))]  # copies have fewer bytes
+    assert unpack_worker.small_copies(list(zip(files, sizes))) == copies
+
+
+def test_a_copy_bigger_than_its_original_stays():
+    assert unpack_worker.small_copies([("a.jpg", 100), ("a_thumb.jpg", 100), ("b.jpg", 50), ("b_thumb.jpg", 90)]) == {}
+
+
+def test_previews_stay_out_when_their_original_is_there(sandboxed, tmp_path):
+    archive = make_zip(tmp_path / "Chat.zip", [
+        ("photos/p@1_thumb.jpg", COVER),
+        ("photos/p@1.jpg", BIG),
+        ("files/clip.mp4", MP4),
+        ("files/clip.mp4_thumb.jpg", COVER),
+        ("files/lost.jpg_thumb.jpg", COVER),   # the export left the photo out: this is all there is
+        ("me/.thumb.stogram/x.jpg", COVER),     # comes first, so it gets the plain name ...
+        ("me/x.jpg", BIG + b"x"),
+        ("me/highlights/x.jpg", BIG + b"yy"),
+    ])
+    result, staging, names = unpack(sandboxed, archive, tmp_path)
+    assert names == ["Chat - clip.mp4", "Chat - lost.jpg_thumb.jpg", "Chat - p@1.jpg", "Chat - x (3).jpg", "Chat - x.jpg"]
+    assert (staging / "Chat - x.jpg").read_bytes() == BIG + b"x"  # ... which goes back to the photo
+    assert result.previews == 3 and not result.skipped and not result.stopped
+
+
 def test_zip_slip_and_absolute_names_stay_inside(sandboxed, tmp_path):
     victim = tmp_path / "victim.jpg"
     archive = make_zip(tmp_path / "evil.zip", [

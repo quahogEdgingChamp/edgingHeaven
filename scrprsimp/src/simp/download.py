@@ -11,8 +11,9 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
@@ -20,10 +21,11 @@ from bs4 import BeautifulSoup
 from rich.console import Console
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
-from . import archives
+from . import archives, unpack_worker
 from .config import Config
-from .content import ContentIndex, complete_files
+from .content import ContentIndex, complete_files, swap_in
 from .filters import Budget, RunFilter
+from .fullsize import fullsize_url, is_bigger_copy
 from .hosts import MediaKind, MediaLink, blocked_extensions, is_excluded_url, link_to_dict, links_from_rows
 from .index import DownloadIndex, index_path
 from .net import MEDIA_ACCEPT, ThreadClients, bounded_results, retry_after_seconds
@@ -85,6 +87,18 @@ def image_from_page(html: str, base: str) -> str | None:
     return None
 
 
+def _refusal(r: httpx.Response, link: MediaLink, otherwise: str) -> str:
+    """Why there is no file: the forum's own words on its error page, if any
+    ("This attachment cannot be shown at this time. ...")."""
+    if link.source != "attachment" or r.headers.get("content-type", "").split(";")[0].strip().lower() not in _HTML_TYPES:
+        return otherwise
+    r.read()
+    # Not its notices about JavaScript or an old browser, which every page has.
+    message = BeautifulSoup(r.text, "lxml").select_one(".blockMessage:not(.blockMessage--important)")
+    words = " ".join(message.get_text(" ", strip=True).split()) if message else ""
+    return f"the forum says: {words[:160]}" if words else otherwise
+
+
 def _track_line(model: str, link: MediaLink, *, status: str, detail: str = "") -> str:
     page = f"p.{link.thread_page}" if link.thread_page else "p.?"
     host = urlparse(link.url).hostname or "?"
@@ -96,8 +110,10 @@ def _track_line(model: str, link: MediaLink, *, status: str, detail: str = "") -
 
 
 def _report(label: str, link: MediaLink, status: str, detail: str) -> tuple[str, str]:
+    # The Downloads page knows three kinds of line: ok, skip and fail.
+    shown = "ok" if status in ("small", "better") else status
     # markup=False: rich would read "[ok]" (and brackets in file names) as tags
-    console.print(_track_line(label, link, status=status, detail=detail), markup=False, highlight=False)
+    console.print(_track_line(label, link, status=shown, detail=detail), markup=False, highlight=False)
     if status == "fail":
         console.print(f"         {link.url}", markup=False, highlight=False)
     return status, detail
@@ -121,6 +137,8 @@ def direct_download_one(
     """
     Download one direct link. Returns (status, detail):
       ok / skip / fail — detail is the filename or the failure reason
+      small            — ok, but only in the size the post shows (link.posted)
+      better           — the full size took the place of a smaller copy here
       page             — link is an image-host viewer page; detail is the image URL on it
       limit            — the model's budget of new files (--max-files) is spent
 
@@ -132,24 +150,91 @@ def direct_download_one(
 
     save_as= stores the file under that path inside dest_dir (e.g.
     "Twitter/2026-11-13 123 1.jpg") instead of the name the host gives it.
+
+    A smaller copy saved by an earlier run is replaced where it is, under its
+    own name. If the original cannot be had, link.posted is saved instead; it
+    counts as the full size only when the host says there is no other.
     """
     ensure_dir(dest_dir)
     label = model or dest_dir.name
     target = url or link.url
     record_as = list(dict.fromkeys([target, link.url, *aliases]))
-    reuse = cfg.download.skip_existing
-    content = index.content if cfg.download.deduplicate and reuse else None
-
-    if reuse:
+    # A smaller copy of this picture that is here already: by its address the
+    # same picture (sure), or the one the post shows around the link.
+    sure = here = None
+    if cfg.download.skip_existing:
         for u in record_as:
             have = index.done(u)
             if have:
                 name = have.relative_to(index.folder).as_posix()
                 index.record(name, *record_as)
                 return _report(label, link, "skip", name)
-        if any(index.is_gone(u) for u in record_as):
+        if any(index.is_gone(u, link.posted) for u in record_as):
             return _report(label, link, "skip", "downloaded before, no longer here")
+        sure = next((p for u in record_as if (p := index.small(u))), None)
+        here = sure or index.small(target, link.posted)
 
+    def fetch(address: str, names: list[str], **more) -> _Answer:
+        return _fetch(client, link, address, dest_dir, cfg, index, names, only=only, budget=budget, save_as=save_as, **more)
+
+    is_page = url is None and link.kind == MediaKind.IMAGE
+    if here is not None:
+        got = fetch(target, record_as, follow=is_page, retries=min(retries, 2), here=here, sure=sure is not None)
+        if got.status == "fail":
+            name = here.relative_to(index.folder).as_posix()
+            if got.final:
+                index.record(name, *record_as)  # nothing bigger there: not asked again
+            why = "no bigger one" if got.final else "still the smaller copy"
+            got = _Answer("skip", f"{name} ({why}: {got.detail})")
+    else:
+        got = fetch(target, record_as, follow=is_page, retries=retries)
+    if got.status == "fail" and link.posted and link.posted != target:
+        # Recorded as the picture itself only when the original is really not
+        # there. After a time-out or an overloaded host, the next run finds a
+        # smaller copy (above) and asks for the original again.
+        posted = fetch(link.posted, [link.posted, *record_as] if got.final else [link.posted], retries=retries)
+        if posted.status == "ok":
+            got = _Answer("small", posted.detail)
+        elif posted.status != "fail":
+            got = posted
+        elif posted.detail != got.detail:
+            got = _Answer("fail", f"{got.detail}, and as posted: {posted.detail}")
+    if got.status in ("page", "limit"):
+        return got[:2]
+    return _report(label, link, got.status, got.detail)
+
+
+class _Answer(NamedTuple):
+    status: str
+    detail: str
+    final: bool = True  # of a failure: asking again will not change it
+
+
+def _fetch(
+    client: httpx.Client,
+    link: MediaLink,
+    target: str,
+    dest_dir: Path,
+    cfg: Config,
+    index: DownloadIndex,
+    record_as: list[str],
+    *,
+    retries: int,
+    follow: bool = False,
+    here: Path | None = None,
+    sure: bool = False,
+    only: str = "",
+    budget: Budget | None = None,
+    save_as: str | None = None,
+) -> _Answer:
+    """Get the file at one address, with retries, into the model folder.
+
+    follow: a web page there may be an image host's viewer page.
+    here, sure: see _keep."""
+    if sure:
+        budget = None  # it can only take the place of the old file
+    reuse = cfg.download.skip_existing
+    content = index.content if cfg.download.deduplicate and reuse else None
     blocked = blocked_extensions(cfg.download.exclude_extensions)
     last = ""
     for attempt in range(1, retries + 1):
@@ -162,32 +247,32 @@ def direct_download_one(
                 timeout=120.0,
             ) as r:
                 if r.status_code == 429 or r.status_code >= 500:
-                    last = f"HTTP {r.status_code}"
+                    last = _refusal(r, link, f"HTTP {r.status_code}")
                     time.sleep(retry_after_seconds(r, attempt, base=5.0, cap=60.0))
                     continue
                 if r.status_code >= 400:
-                    return _report(label, link, "fail", f"HTTP {r.status_code}")
+                    return _Answer("fail", _refusal(r, link, f"HTTP {r.status_code}"))
 
                 ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
                 if ctype in _HTML_TYPES:
                     # Only image links follow their viewer page: for a video the
                     # page's og:image is just a thumbnail (fileditch, …).
-                    if url is not None or link.kind != MediaKind.IMAGE:
-                        return _report(label, link, "fail", "got a web page, not media")
+                    if not follow:
+                        return _Answer("fail", _refusal(r, link, "got a web page, not media"))
                     r.read()
                     image = image_from_page(r.text, str(r.url))
                     if not image or image == target:
-                        return _report(label, link, "fail", "web page with no image on it")
-                    return "page", image
+                        return _Answer("fail", "web page with no image on it")
+                    return _Answer("page", image)
 
                 name = save_as or _filename_from_response(target, r)
                 if any(name.lower().endswith(ext) for ext in blocked):
-                    return _report(label, link, "skip", f"{name} (excluded)")
+                    return _Answer("skip", f"{name} (excluded)")
                 if cfg.archives.unpack and archives.is_archive(name):
                     # Unpacked only from cyberdrop-dl's staging folder, never here.
-                    return _report(label, link, "skip", f"{name} (archive from a direct link)")
+                    return _Answer("skip", f"{name} (archive from a direct link)")
                 if RunFilter(only=only).wrong_file(name):
-                    return _report(label, link, "skip", f"{name} (not {only})")
+                    return _Answer("skip", f"{name} (not {only})")
 
                 cl = r.headers.get("content-length", "")
                 # Compressed bodies don't match Content-Length once decoded.
@@ -195,42 +280,22 @@ def direct_download_one(
                 expected = int(cl) if cl.isdigit() and not encoded else None
                 limit = cfg.download.max_file_bytes
                 if limit and expected is not None and expected > limit:
-                    return _report(label, link, "skip", f"{name} (too large: {expected} B)")
+                    return _Answer("skip", f"{name} (too large: {expected} B)")
                 check_space(cfg, dest_dir, expected or 0)
 
                 name, have = index.claim(target, name, expected, reuse=reuse, verify_content=content is not None)
                 if have:
                     index.record(name, *record_as)
-                    return _report(label, link, "skip", name)
+                    return _Answer("skip", name)
                 if budget is not None and not budget.take():
                     index.release(name)
-                    return "limit", ""
+                    return _Answer("limit", "")
 
                 dest = dest_dir / name
                 tmp = dest_dir / (name + ".part")
                 try:
-                    tmp.parent.mkdir(parents=True, exist_ok=True)
-                    digest = hashlib.sha256()
-                    with tmp.open("wb") as fh:
-                        written = checked = 0
-                        for chunk in r.iter_bytes(1024 * 256):
-                            if limit and written + len(chunk) > limit:
-                                raise FileTooLarge(f"{name} (too large: more than {limit} B)")
-                            fh.write(chunk)
-                            if content is not None:
-                                digest.update(chunk)
-                            written += len(chunk)
-                            if written - checked >= 8 * 1024 * 1024:  # hosts that sent no size
-                                check_space(cfg, dest_dir)
-                                checked = written
-                    size = tmp.stat().st_size
-                    if expected is not None and size != expected:
-                        raise OSError(f"incomplete: got {size} of {expected} B")
-                    if content is not None:
-                        kept, duplicate = content.finish(tmp, dest, digest.hexdigest())
-                    else:
-                        tmp.replace(dest)
-                        kept, duplicate = dest, False
+                    size, digest = _write_body(r, tmp, cfg, name, expected)
+                    kept, how = _keep(tmp, dest, digest, content, here, sure)
                 except BaseException as exc:
                     tmp.unlink(missing_ok=True)
                     index.release(name)
@@ -242,28 +307,79 @@ def direct_download_one(
                 index.release(name)
                 name = kept.relative_to(dest_dir).as_posix()
                 index.record(name, *record_as)
-                if duplicate:
-                    if budget is not None:
-                        budget.give_back()
-                    return _report(label, link, "skip", f"duplicate content → {name}")
-                return _report(label, link, "ok", f"{name} ({size} B)")
+                if how == "ok":
+                    return _Answer("ok", f"{name} ({size} B)")
+                if budget is not None:  # no file more than before
+                    budget.give_back()
+                if how == "better":
+                    return _Answer("better", f"{name} ({size} B)")
+                return _Answer("skip", f"{name} (no bigger one)" if how == "same" else f"duplicate content → {name}")
         except DriveFull:
             raise
         except FileTooLarge as exc:
-            return _report(label, link, "skip", str(exc))
+            return _Answer("skip", str(exc))
         except (httpx.TransportError, OSError) as exc:
             last = str(exc) or exc.__class__.__name__
             # Errno 11 / transient CDN blips — back off and retry.
             polite_sleep(0.4 * attempt, 0.8 * attempt)
         except Exception as exc:
-            return _report(label, link, "fail", str(exc))
-    return _report(label, link, "fail", last)
+            return _Answer("fail", str(exc))
+    return _Answer("fail", last, final=False)
+
+
+def _write_body(r: httpx.Response, tmp: Path, cfg: Config, name: str, expected: int | None) -> tuple[int, str]:
+    """The response's body into tmp: (size, SHA-256)."""
+    limit = cfg.download.max_file_bytes
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256()
+    written = checked = 0
+    with tmp.open("wb") as fh:
+        for chunk in r.iter_bytes(1024 * 256):
+            if limit and written + len(chunk) > limit:
+                raise FileTooLarge(f"{name} (too large: more than {limit} B)")
+            fh.write(chunk)
+            digest.update(chunk)
+            written += len(chunk)
+            if written - checked >= 8 * 1024 * 1024:  # hosts that sent no size
+                check_space(cfg, tmp.parent)
+                checked = written
+    size = tmp.stat().st_size
+    if expected is not None and size != expected:
+        raise OSError(f"incomplete: got {size} of {expected} B")
+    return size, digest.hexdigest()
+
+
+def _keep(
+    tmp: Path, dest: Path, digest: str, content: ContentIndex | None, here: Path | None, sure: bool
+) -> tuple[Path, str]:
+    """Put a finished download in its place: (the file that has it now, how).
+
+    here: a smaller copy that is in the folder already. The new file takes its
+    place if it is bigger ("better"). If it is not, the old one stays when both
+    are surely the same picture ("same"); if not, this is a file of its own."""
+    if here is not None:
+        if is_bigger_copy(tmp, here):
+            if content is None:
+                swap_in(tmp, here)
+                return here, "better"
+            kept = content.replace(tmp, here, digest)
+            return kept, "better" if kept == here else "duplicate"
+        if sure:
+            tmp.unlink()
+            return here, "same"
+    if content is None:
+        tmp.replace(dest)
+        return dest, "ok"
+    kept, duplicate = content.finish(tmp, dest, digest)
+    return kept, "duplicate" if duplicate else "ok"
 
 
 @dataclass
 class DirectResult:
     ok: int = 0
     skipped: int = 0
+    better: int = 0  # smaller copies replaced by their full size
+    small: int = 0  # of ok: only the smaller copy could be had
     failed: list[tuple[MediaLink, str]] = field(default_factory=list)
     full: str = ""  # set when the drive reserve stopped the batch
 
@@ -301,8 +417,11 @@ def download_direct_batch(
         if status == "fail":
             res.failed.extend((link, detail) for link in group)
             return
-        if status == "ok":
+        if status in ("ok", "small"):
             res.ok += 1
+            res.small += status == "small"
+        elif status == "better":
+            res.better += 1
         else:
             res.skipped += 1
         res.skipped += len(group) - 1
@@ -370,7 +489,9 @@ def download_direct_batch(
 
             def fetch_group(item):
                 image, group = item
-                return job(group[0], image, [l.url for l in group[1:]])
+                full = fullsize_url(image)  # the page may show a smaller copy too
+                first = group[0] if full == image else replace(group[0], posted=image)
+                return job(first, full, [l.url for l in group[1:]])
 
             for (_, group), (status, detail) in bounded_results(pool, fetch_group, page_groups(), workers):
                 tally(status, detail, group)
@@ -720,6 +841,7 @@ class ModelResult:
     slug: str
     ok: int = 0
     skipped: int = 0
+    better: int = 0  # smaller copies replaced by their full size
     failed: list[tuple[MediaLink, str]] = field(default_factory=list)
     cdl_exit: int | None = None  # None = cyberdrop-dl not run
 
@@ -747,8 +869,8 @@ def write_failures(
 ) -> None:
     """Record what failed for `simp retry`; remove the file once nothing has.
 
-    tried: the links a run that took only part of the thread looked at. Earlier
-    failures outside them stay listed (the run said nothing about those)."""
+    tried: the addresses a run that took only part of the thread looked at.
+    Earlier failures outside them stay listed (the run said nothing about those)."""
     path = failed_path(cfg, result.slug)
     rows = [
         {"via": "direct", "thread": thread_url, "reason": reason, **link_to_dict(link)}
@@ -760,7 +882,7 @@ def write_failures(
                 old = json.loads(line)
             except ValueError:
                 continue
-            if old.get("via") == "direct" and old.get("url") not in tried:
+            if old.get("via") == "direct" and fullsize_url(old.get("url") or "") not in tried:
                 rows.append(old)
             elif old.get("via") == "cdl" and result.cdl_exit is None:
                 rows.append(old)  # cyberdrop-dl did not run this time
@@ -789,11 +911,14 @@ def _run_direct(
     console.print(f"  direct: {len(links)} files → {dest}")
     index = DownloadIndex.for_model(cfg, slug)
     d = download_direct_batch(client, links, dest, cfg, index, model=slug, only=only, budget=budget)
-    result.ok, result.skipped, result.failed = d.ok, d.skipped, d.failed
+    result.ok, result.skipped, result.better, result.failed = d.ok, d.skipped, d.better, d.failed
     console.print(
         f"  direct done: [green]{d.ok} ok[/] / {d.skipped} skipped / "
         f"[red]{len(d.failed)} fail[/]"
+        + (f" · {d.better} smaller copies replaced by their full size" if d.better else "")
     )
+    if d.small:
+        console.print(f"  {d.small} saved only in the size the post shows: the host did not give the original")
     if budget is not None and budget.spent():
         console.print("  [bold]enough new files[/] (--max-files): the rest is left for another run")
     if d.full:
@@ -828,7 +953,11 @@ def _run_cdl(
     enough. Small files can finish faster than it stops, so only as many as the
     budget allows move into the library; the rest wait in the staging folder
     and come in first with the model's next download. Without a staging folder
-    there is nothing to count by."""
+    there is nothing to count by.
+
+    Albums often hold a picture twice, in full and as a thumbnail. Pictures
+    named like a small copy wait until cyberdrop-dl got through its list, and
+    are left out if the full one came too (unpack_worker.small_copies)."""
     console.print(f"  cyberdrop-dl → {dest}")
     if cfg.download.deduplicate and cfg.download.skip_existing:
         models = cfg.models_root().resolve()
@@ -849,12 +978,31 @@ def _run_cdl(
         before = result.ok
         unpack_work = staging_root / ".unpack" / result.slug
 
-        def publish(settled: float = 0.0):
+        def drop_small_copies():
+            files, sizes = [], []
+            for folder in (staging, dest):
+                for path in complete_files(folder):
+                    try:
+                        sizes.append((path.relative_to(folder).as_posix(), path.stat().st_size))
+                    except FileNotFoundError:
+                        continue
+                    files.append(path)
+            small = [files[i] for i in unpack_worker.small_copies(sizes)
+                     if files[i].is_relative_to(staging) and unpack_worker.named_small(files[i].name)]
+            for path in small:
+                path.unlink(missing_ok=True)
+            if small:
+                result.skipped += len(small)
+                console.print(f"  left out {len(small)} small copies of pictures that came in full")
+
+        def publish(settled: float = 0.0, finished: bool = False):
             # Archives turn into the photos and videos in them first; one
             # that is still here waits for space or to settle.
             archives.unpack_waiting(cfg, staging, unpack_work, only=only, settled=settled)
+            if finished and any(unpack_worker.named_small(p.name) for p in complete_files(staging)):
+                drop_small_copies()
             for incoming in complete_files(staging):
-                if archives.is_archive(incoming):
+                if archives.is_archive(incoming) or (not finished and unpack_worker.named_small(incoming.name)):
                     continue
                 if cap is not None and result.ok - before >= cap:
                     return
@@ -886,25 +1034,27 @@ def _run_cdl(
                     except OSError as exc:
                         console.print(f"  [yellow]could not move a finished file yet:[/] {exc}")
                 if budget is not None and not enough.is_set():
-                    waiting = sum(1 for _ in complete_files(staging))
+                    waiting = sum(1 for p in complete_files(staging) if not unpack_worker.named_small(p.name))
                     if result.ok - before + waiting >= budget.left:
                         enough.set()
 
         publish()  # recover completed files from an interrupted run first
         mover = threading.Thread(target=publish_while_running, name="cdl-publish", daemon=True)
         mover.start()
+        finished = False
         try:
             extra = {"stop": enough, "parallel": budget.left} if budget is not None else {}
             result.cdl_exit = run_cyberdrop_dl(cfg, urls_file, staging, only=only, staging=True, **extra)
+            finished = result.cdl_exit == 0 and not enough.is_set()
         finally:
             stop.set()
             mover.join()
-            publish()
+            publish(finished=finished)
         if budget is not None:
             budget.left = max(0, budget.left - (result.ok - before))
-            waiting = sum(1 for _ in complete_files(staging))
-            if waiting:
-                console.print(f"  {waiting} more finished files wait in {staging} for the next download of {result.slug}")
+        waiting = sum(1 for _ in complete_files(staging))
+        if waiting:
+            console.print(f"  {waiting} more finished files wait in {staging} for the next download of {result.slug}")
     else:
         result.cdl_exit = run_cyberdrop_dl(cfg, urls_file, dest, only=only)
     if result.cdl_failed:
@@ -1026,8 +1176,8 @@ def adopt_existing(cfg: Config, slug: str, dest: Path, links: list[MediaLink]) -
     for link in links:
         if link.prefer_cdl:
             continue
-        name = guess_filename(link.url)
-        if name and name.lower() in on_disk:
+        name = next((n for u in (link.url, link.posted) if (n := guess_filename(u)) and n.lower() in on_disk), None)
+        if name:
             if not cfg.download.deduplicate:
                 index.record(on_disk[name.lower()], link.url)
             adopted += 1
@@ -1084,6 +1234,24 @@ def retry_model(client: httpx.Client, cfg: Config, slug: str) -> ModelResult:
     return result
 
 
+def smaller_copies(cfg: Config, slug: str) -> list[MediaLink]:
+    """Links to the originals of pictures here that came as a smaller copy."""
+    links = links_from_rows(DownloadIndex.for_model(cfg, slug).small_ones())
+    return [link for link in links if not link.prefer_cdl and not is_excluded_url(link.url, cfg.download.exclude_urls)]
+
+
+def fullsize_model(client: httpx.Client, cfg: Config, slug: str) -> ModelResult:
+    """Replace a model's smaller copies by their originals. The next download
+    of its thread does the same; this needs no crawl, as the done list has
+    the addresses."""
+    check_space(cfg, cfg.models_root())
+    dest = cfg.models_root() / slug
+    console.print(f"Model folder: {dest}")
+    result = ModelResult(slug)
+    _run_direct(client, cfg, slug, dest, smaller_copies(cfg, slug), result)
+    return result
+
+
 def _retry_rows(client: httpx.Client, cfg: Config, slug: str, dest: Path, rows: list[dict], result: ModelResult) -> None:
     """Rerun one model's failed direct files, then its failed cyberdrop-dl run."""
     direct = links_from_rows(
@@ -1091,12 +1259,24 @@ def _retry_rows(client: httpx.Client, cfg: Config, slug: str, dest: Path, rows: 
         exclude_extensions=cfg.download.exclude_extensions,
     )
     direct = [link for link in direct if not is_excluded_url(link.url, cfg.download.exclude_urls)]
+    # An address that failed here may be one cyberdrop-dl takes by now (an
+    # image host that moved, see fullsize.py).
+    moved, direct = partition_links(direct)
     if direct:
         _run_direct(client, cfg, slug, dest, direct, result)
 
     cdl_row = next((r for r in rows if r.get("via") == "cdl"), None)
-    if cdl_row:
-        urls_file = cfg.resolve(cfg.paths.state_dir) / f"cdl_{slug}.txt"
+    urls_file = cfg.resolve(cfg.paths.state_dir) / f"cdl_{slug}.txt"
+    if moved and not cfg.download.use_cyberdrop_dl:
+        result.failed.extend((link, "needs cyberdrop-dl") for link in moved)
+    elif moved:
+        if cdl_row and urls_file.is_file():
+            urls = urls_file.read_text(encoding="utf-8").split() + [link.url for link in moved]
+            export_url_list(urls_file, list(dict.fromkeys(urls)))
+        else:
+            _queue_cdl(cfg, slug, moved)
+        cdl_row = cdl_row or {}
+    if cdl_row is not None:
         if cfg.download.use_cyberdrop_dl and urls_file.is_file():
             if drop_excluded(cfg, urls_file):  # all excluded now: nothing left to fail
                 check_space(cfg, dest)

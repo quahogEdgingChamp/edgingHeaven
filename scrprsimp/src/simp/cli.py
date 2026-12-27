@@ -18,9 +18,11 @@ from .download import (
     download_model,
     export_url_list,
     failed_slugs,
+    fullsize_model,
     later_model,
     later_slugs,
     retry_model,
+    smaller_copies,
 )
 from .estimate import estimate_models
 from .filters import ONLY_CHOICES, RunFilter, model_rules, parse_thread_pages
@@ -230,6 +232,13 @@ def _parser() -> argparse.ArgumentParser:
     later.add_argument("models", nargs="*", help="Model slugs (folder names); default: all")
     later.set_defaults(func=cmd_later)
 
+    full = sub.add_parser(
+        "fullsize",
+        help="Replace pictures that were saved from a smaller copy by the original (all models, or the ones named)",
+    )
+    full.add_argument("models", nargs="*", help="Model slugs (folder names); default: all")
+    full.set_defaults(func=cmd_fullsize)
+
     tw = sub.add_parser(
         "twitter",
         help="Download photos and videos from the Twitter / X accounts in state/twitter.json "
@@ -359,11 +368,13 @@ def _summarize(results: list[ModelResult], crawl_failed: int = 0) -> int:
     """Print totals across models; exit code 1 if anything failed."""
     ok = sum(r.ok for r in results)
     skipped = sum(r.skipped for r in results)
+    better = sum(r.better for r in results)
     failed = sum(len(r.failed) for r in results)
     cdl_failed = [r.slug for r in results if r.cdl_failed]
     console.print(
         f"[bold]Summary:[/] {len(results)} model(s) · [green]{ok} downloaded[/] · "
-        f"{skipped} skipped · [red]{failed} failed[/] (direct)"
+        + (f"{better} replaced by their full size · " if better else "")
+        + f"{skipped} skipped · [red]{failed} failed[/] (direct)"
         + (f" · {crawl_failed} incomplete crawl(s)" if crawl_failed else "")
     )
     if cdl_failed:
@@ -565,6 +576,27 @@ def cmd_later(args: argparse.Namespace, cfg: Config) -> int:
     return _summarize(done)
 
 
+def cmd_fullsize(args: argparse.Namespace, cfg: Config) -> int:
+    done_lists = cfg.resolve(cfg.paths.state_dir) / "done"
+    known = sorted(p.stem for p in done_lists.glob("*.jsonl")) if done_lists.is_dir() else []
+    unknown = [m for m in args.models if m not in known]
+    if unknown:
+        console.print(f"[yellow]nothing downloaded for:[/] {', '.join(unknown)}")
+    slugs = [m for m in (args.models or known) if m in known and smaller_copies(cfg, m)]
+    if not slugs:
+        console.print("[green]No smaller copies with an original to look for.[/]")
+        return 0
+    done: list[ModelResult] = []
+    try:
+        with build_client(cfg) as client:
+            for i, slug in enumerate(slugs, 1):
+                console.print(f"[bold]fullsize ({i}/{len(slugs)})[/] {slug}")
+                done.append(fullsize_model(client, cfg, slug))
+    except DriveFull as exc:
+        return _stopped_for_space(done, exc)
+    return _summarize(done)
+
+
 def cmd_twitter(args: argparse.Namespace, cfg: Config) -> int:
     from dataclasses import replace
 
@@ -656,7 +688,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(2)
     ensure_dir(cfg.resolve(cfg.paths.state_dir))
     # bookmarks --save checks which models are downloaded: it needs the drive too.
-    if args.cmd in {"download", "thread", "retry", "later", "twitter"} or (args.cmd == "bookmarks" and args.save):
+    if args.cmd in {"download", "thread", "retry", "later", "fullsize", "twitter"} or (args.cmd == "bookmarks" and args.save):
         whereto = cfg.read_whereto()
         # Only create the whereto folder itself, never its parents: a missing
         # parent means the drive isn't mounted.

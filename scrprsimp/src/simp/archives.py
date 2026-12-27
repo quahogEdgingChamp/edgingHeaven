@@ -11,7 +11,9 @@ every file it left is checked again here (check_output) as if the worker had
 been taken over: only plain, flat photo and video files whose first bytes
 match their type, within the limits. Those move into the staging folder like
 any other finished download (so dedupe, --max-files and the move into the
-library all apply) and the archive is deleted.
+library all apply) and the archive is deleted. The small previews that
+Telegram exports and Instagram savers keep next to every photo and video stay
+out when the photo or video itself is in the archive (unpack_worker.small_copies).
 
 .zip needs only Python. .rar and .7z need libarchive (apt: libarchive13t64)
 and its Python binding (pip: libarchive-c); without them those two are not
@@ -142,6 +144,7 @@ def link_excludes(cfg: Config) -> list[str]:
 class Unpacked:
     files: list[Path] = field(default_factory=list)
     skipped: Counter = field(default_factory=Counter)
+    previews: int = 0  # small copies left out: the full file is in files
     stopped: str = ""
     full: bool = False  # the drive reached its reserve: the archive waits
 
@@ -252,6 +255,8 @@ def run_worker(cfg: Config, archive: Path, out: Path) -> Unpacked:
         shown = sum(result.skipped.values())
         if done["skipped"] > shown:
             result.skipped["other entries"] += done["skipped"] - shown
+    if done and isinstance(done.get("previews"), int):
+        result.previews = max(0, done["previews"])
     if not result.stopped:
         if done is None:
             signal = -proc.returncode if proc.returncode and proc.returncode < 0 else 0
@@ -374,6 +379,7 @@ def unpack_waiting(cfg: Config, staging: Path, work: Path, *, only: str = "", se
         skipped = ", ".join(f"{n} {why}" for why, n in result.skipped.most_common(4))
         console.print(
             f"  unpacked {archive.name} ({gib(size)}): {len(result.files)} photos and videos"
+            + (f"; left out {result.previews} small previews of them" if result.previews else "")
             + (f"; skipped {skipped}" if skipped else "")
             + (f"; stopped: {result.stopped}" if result.stopped else ""),
             markup=False, highlight=False,

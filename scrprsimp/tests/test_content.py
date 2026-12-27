@@ -234,3 +234,91 @@ def test_cdl_files_move_in_while_it_runs(tmp_path, monkeypatch):
     download._run_cdl(cfg, tmp_path / "urls", folder, result)
     assert result.ok == 2 and result.cdl_exit == 0
     assert (folder / "last.mp4").read_bytes() == b"last video"  # the final sweep takes it
+
+
+FULL_NAME, SMALL_NAME = "3024x4032_0123456789abcdef.jpg", "300x300_0123456789abcdef.jpg"
+
+
+def test_album_thumbnails_stay_out_when_the_full_picture_is_here(tmp_path, monkeypatch, capsys):
+    cfg = Config(root=tmp_path)
+    folder = cfg.models_root() / "model"
+    (folder / "older").mkdir(parents=True)
+    (folder / "older/2000x2000_00000000000000aa.jpg").write_bytes(b"full, from an earlier run")
+    monkeypatch.setattr(download, "CDL_PUBLISH_EVERY", 0.02)
+    monkeypatch.setattr(download, "CDL_SETTLED_SECONDS", 0.05)
+
+    def run(cfg, urls, out, **kw):
+        import time
+
+        album = out / "Album (Bunkr)"
+        album.mkdir()
+        (album / SMALL_NAME).write_bytes(b"small")
+        (album / "300x300_00000000000000aa.jpg").write_bytes(b"small too")
+        (album / "640x640_00000000000000bb.jpg").write_bytes(b"no other")
+        (album / "clip.mp4").write_bytes(b"video")
+        deadline = time.time() + 5
+        while not (folder / "Album (Bunkr)/clip.mp4").exists() and time.time() < deadline:
+            time.sleep(0.02)
+        # other files move in while it runs, these wait to be compared
+        assert [p.name for p in (folder / "Album (Bunkr)").iterdir()] == ["clip.mp4"]
+        (album / FULL_NAME).write_bytes(b"the full picture")
+        return 0
+
+    monkeypatch.setattr(download, "run_cyberdrop_dl", run)
+    result = ModelResult("model")
+    download._run_cdl(cfg, tmp_path / "urls", folder, result)
+    assert sorted(p.name for p in (folder / "Album (Bunkr)").iterdir()) == [
+        FULL_NAME, "640x640_00000000000000bb.jpg", "clip.mp4"]
+    assert (result.ok, result.skipped) == (3, 2)
+    assert "left out 2 small copies" in capsys.readouterr().out
+
+
+def test_album_thumbnails_wait_for_a_run_that_finishes(tmp_path, monkeypatch, capsys):
+    """Stopped, or cyberdrop-dl failed: the full picture may still come."""
+    cfg = Config(root=tmp_path)
+    folder = cfg.models_root() / "model"
+    folder.mkdir(parents=True)
+    steps = iter([KeyboardInterrupt, 1, 0])
+
+    def run(cfg, urls, out, **kw):
+        step = next(steps)
+        if step == 0:
+            (out / FULL_NAME).write_bytes(b"the full picture")
+            return 0
+        (out / SMALL_NAME).write_bytes(b"small")
+        if step == 1:
+            return 1
+        raise step
+
+    monkeypatch.setattr(download, "run_cyberdrop_dl", run)
+    with pytest.raises(KeyboardInterrupt):
+        download._run_cdl(cfg, tmp_path / "urls", folder, ModelResult("model"))
+    download._run_cdl(cfg, tmp_path / "urls", folder, ModelResult("model"))
+    assert not list(folder.iterdir()) and "1 more finished files wait" in capsys.readouterr().out
+    result = ModelResult("model")
+    download._run_cdl(cfg, tmp_path / "urls", folder, result)
+    assert [p.name for p in folder.iterdir()] == [FULL_NAME] and (result.ok, result.skipped) == (1, 1)
+
+
+def test_waiting_thumbnails_do_not_use_up_a_file_limit(tmp_path, monkeypatch):
+    from simp.filters import Budget
+
+    cfg = Config(root=tmp_path)
+    folder = cfg.models_root() / "model"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(download, "CDL_COUNT_EVERY", 0.02)
+    stopped = []
+
+    def run(cfg, urls, out, stop, **kw):
+        for n in range(5):
+            (out / f"300x300_00000000000000{n:02}.jpg").write_bytes(b"small %d" % n)
+        stopped.append(stop.wait(0.5))
+        for n in range(3):
+            (out / f"{n}.jpg").write_bytes(b"photo %d" % n)
+        stopped.append(stop.wait(5))
+        return 0
+
+    monkeypatch.setattr(download, "run_cyberdrop_dl", run)
+    download._run_cdl(cfg, tmp_path / "urls", folder, ModelResult("model"), budget=Budget(3))
+    assert stopped == [False, True]
+    assert sorted(p.name for p in folder.iterdir()) == ["0.jpg", "1.jpg", "2.jpg"]

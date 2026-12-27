@@ -103,15 +103,42 @@ Direct downloads separately use `scrape.concurrency` (up to four workers), with
 only a worker-sized set of tasks queued. Models and cyberdrop-dl runs remain
 sequential, including jobs started from the web app.
 
-A picture posted inside a link to a host cyberdrop-dl handles (SimpCity shows a
-goonbox picture as its `simp6.cuckcapital.cr` file linked to its `goonbox.cr/img/…`
-page) is downloaded once, through the link. Crawls before this fetched both, so
-older models can have each such picture twice: in the model folder and in
-`… (GoonBox)`.
+A picture posted inside a link to a photo or video (a goonbox picture linked to its
+`goonbox.cr/img/…` page, an album's cover, an imgbox page or a forum attachment
+around a small preview) is downloaded once, through the link. If simp fetches that
+link itself and it fails, the picture in the post is saved instead. Crawls before
+this could fetch both, so older models can have such a picture twice.
 
 Repeat runs skip finished direct downloads without re-requesting them
 (`state/done/<model>.jsonl` maps each URL to its file). Two different files with the
 same name are kept apart: the second gets `_<hash>` appended.
+
+### Full size, not the copy in the post
+
+Posts often show a host's smaller copy of a picture. simp works out the address of
+the original and fetches that (`src/simp/fullsize.py`; no extra request):
+
+| In the post | Fetched |
+|---|---|
+| `pbs.twimg.com/media/X.jpg` (at most 1200 px), `X?format=jpg&name=small` | the same with `?name=orig` |
+| `i0.wp.com/<site>/…?w=300` (a resizing proxy) | `<site>/…` itself |
+| `preview.redd.it/<title>-v0-<id>.jpg?width=640` | `i.redd.it/<id>.jpg` |
+| `t97.pixhost.to/thumbs/…`, `thumbs2.imgbox.com/…_t.jpg` | `img97.pixhost.cc/images/…`, `images2.imgbox.com/…_o.jpg` |
+| `pic.md.jpg`, `pic.th.jpg` | `pic.jpg` |
+| GoonBox under an old name (`jpg5.su/img/…`, `simp6.jpg5.su/…`) | `goonbox.cr/img/…` (cyberdrop-dl), `simp6.cuckcapital.cr/…` |
+| a forum attachment's own 150 px preview (`/data/attachments/`) | never: only the attachment |
+
+- The original is not there (404): the picture is saved as posted, and that is
+  settled. It timed out or the host was overloaded: saved as posted for now, and the
+  next run of the thread asks for the original again. The run says how many came
+  only in the posted size.
+- A smaller copy from an earlier run is **replaced in place** by its original: same
+  path and date, so ratings and the order stay. Only by a picture with more pixels
+  and the same shape (a square one may be a crop). One you deleted stays deleted.
+- `simp fullsize` (or `simp fullsize <model>`) does that for pictures already here,
+  without reading the threads again. With nothing left to do it makes no request.
+- Not everything has a bigger version. Telegram's own photos are at most 1280 px,
+  and many GoonBox and ImgBB pictures were uploaded small.
 
 ### Content verification (photos and videos)
 
@@ -215,6 +242,15 @@ How an archive is opened (`src/simp/archives.py`, `src/simp/unpack_worker.py`):
 6. The survivors join the staging folder like any finished download (content
    dedupe, `--max-files`, then the library), and the archive is deleted.
 
+**Previews stay out.** Telegram exports and Instagram savers keep a small preview next
+to every photo and video (`photo_1_thumb.jpg`, `b.mp4_thumb.jpg`, a `.thumb.stogram`
+folder). With the folders gone they would look like blurry photos of their own. A
+preview is left out when the file it belongs to came out of the same archive and is
+bigger; one without its file is kept, as it is all there is. The run says how many.
+Unpacking changes nothing in the files themselves. The rules (`small_copies` in
+`unpack_worker.py`) also hold for albums: `300x300_<id>.jpg` and the like wait until
+cyberdrop-dl got through its list, and are left out if the full picture came too.
+
 Work folder: `<staging>/.unpack/<model>/`, emptied after every archive. With
 `only=images` / `videos` the other type is dropped from archives too.
 
@@ -242,7 +278,7 @@ simp download --page 1 --thread-pages="last 1" --only=images   # every bookmark 
 |---|---|---|
 | `--thread-pages` | Pages already in `state/crawl/` come from there (no request); the rest, and the last page read before (new posts land there), are fetched. Pages never read are saved as `"gaps"` in the crawl file, and the next whole-thread run reads them. | Not recorded: a later run without it downloads them |
 | `--only` | A link whose type shows in its address (`.jpg`, `.mp4`, image hosts, turbo/saint/redgifs) is dropped up front. A direct file is checked again by its name once fetched. Albums go to cyberdrop-dl with `--no-videos` / `--no-images`, which does not mark the skipped files done. | Not recorded |
-| `--max-files N` | Counts files new to the model folder (already there, deleted or duplicate don't count). Direct downloads take a slot before writing and give it back on a duplicate or failure, so they never go over. cyberdrop-dl gets `--downloads <slots left>` (at most 15) and is stopped with Ctrl-C once enough finished files are in staging; only that many move into the library, extra finished files stay staged and come in first with the model's next download. With a limit, `--slow-later` does not hold Bunkr back. | Not recorded; cyberdrop-dl's unfinished rows stay incomplete |
+| `--max-files N` | Counts files new to the model folder (already there, deleted, duplicate or a smaller copy replaced by its original don't count). Direct downloads take a slot before writing and give it back on a duplicate or failure, so they never go over. cyberdrop-dl gets `--downloads <slots left>` (at most 15) and is stopped with Ctrl-C once enough finished files are in staging; only that many move into the library, extra finished files stay staged and come in first with the model's next download. With a limit, `--slow-later` does not hold Bunkr back. | Not recorded; cyberdrop-dl's unfinished rows stay incomplete |
 | `--newest-first` | Last thread page first, later posts first within a page. | — |
 
 Deleted files stay deleted with or without these: they only ever download less.
@@ -296,6 +332,9 @@ simp retry sofia-gomez        # just these models
 
 Failed direct files and failed cyberdrop-dl runs are recorded per model in
 `state/failed/<model>.jsonl`; the file disappears once nothing is left failing.
+A forum attachment that fails shows the forum's own words as the reason. "This
+attachment cannot be shown at this time. Please try back later." is a problem on
+SimpCity's side (seen on 2026-12-27): retry another day.
 
 Do **not** run two `simp`/`cyberdrop-dl` jobs that share `state/cdl/cyberdrop.db` at the same time.
 
@@ -428,8 +467,8 @@ config.toml
 
 | Source | Handler |
 |--------|---------|
-| Bunkr, GoFile, Cyberdrop, Pixeldrain, Mega, Saint, Turbo, GoonBox, Erome, … | `cyberdrop-dl` |
-| `/attachments/`, jpg5/6/7, pixhost, imgbox, simp CDN | built-in direct HTTP |
+| Bunkr, GoFile, Cyberdrop, Pixeldrain, Mega, Saint, Turbo, GoonBox (also as jpg5/6/7), Erome, … | `cyberdrop-dl` |
+| `/attachments/`, pixhost, imgbox, simp CDN, any other direct picture or video | built-in direct HTTP |
 
 ### Pipeline (`simp download`)
 
@@ -451,7 +490,7 @@ Crawl finishes and saves URLs **before** the heavy download pass.
 Direct files log like:
 
 ```text
-[ok] grettagrand | thread p.7 | image | bbimage | jpg5.su | foo.jpg (12345 B)
+[ok] grettagrand | thread p.7 | image | bbimage | pbs.twimg.com | foo.jpg (12345 B)
 ```
 
 ---
@@ -463,7 +502,7 @@ Direct files log like:
 - Domain mirrors rotate; set `site.base_url` in `config.toml`.
 - Photos → direct downloader; most videos → cyberdrop-dl (`state/cdl_*.txt`). If you only see photos, check `state/cdl/logs/downloader.log`.
 - Archives skipped by default: `.zip` `.rar` `.7z` `.tar` `.gz` … (`exclude_extensions` in `config.toml`; `[]` keeps everything, though cyberdrop-dl's `--no-non-media` still drops archives inside albums). `[archives] unpack = true` downloads `.zip`/`.rar`/`.7z` and keeps only the photos and videos inside: see "Archives".
-- Image-host viewer pages (e.g. `jpg5.su/img/…`) are opened and the full image on them is downloaded; a page with no image (dead/parked host) is reported as failed instead of being saved as a fake `.jpg`.
+- Image-host viewer pages (e.g. `imgbox.com/…`) are opened and the full image on them is downloaded; a page with no image (dead/parked host) is reported as failed instead of being saved as a fake `.jpg`.
 - If `whereto.txt` points at an unmounted drive, `download` / `thread` / `retry` stop with “is the drive mounted?” rather than writing anywhere else.
 - `redownload_missing = false` (the server's setting): a direct download whose file was
   deleted (Edging Heaven moves deletions to `.heaven-trash`) is not fetched again.
@@ -502,7 +541,8 @@ From `scrprsimp/`:
 The tests use simulated forum responses and temporary local image servers.
 They cover concurrent crawling, incremental retries, streamed size limits,
 filename collisions, deleted files, and the web job queue running the real CLI
-against a simulated forum. `tests/test_archives.py` builds hostile archives
+against a simulated forum. `tests/test_fullsize.py` covers the full-size rules and
+replacing smaller copies. `tests/test_archives.py` builds hostile archives
 (path escapes, links, zip bombs, fakes, damage; RAR by hand) and unpacks them in
 and out of the sandbox; the `.rar`/`.7z` tests need libarchive (`LIBARCHIVE=` may
 point at a `libarchive.so.13`), the `.7z` one also a `7z` program (`SEVENZIP=`). They do not use your cookies or media library.

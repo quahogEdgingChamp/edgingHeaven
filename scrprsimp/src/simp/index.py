@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .config import Config
 from .content import ContentIndex
+from .fullsize import fullsize_url
 
 
 def index_path(cfg: Config, slug: str) -> Path:
@@ -38,6 +39,9 @@ class DownloadIndex:
         # Trusted: a recorded URL counts as done even when its file is gone.
         self.trust = trust
         self._file_for: dict[str, str] = {}  # url → filename
+        # The original's address → the file saved from a smaller copy of it
+        # (fullsize.py), so a run that knows better replaces that file.
+        self._small: dict[str, str] = {}
         self._owner: dict[str, str] = {}  # filename → url that first wrote it
         self._in_flight: set[str] = set()  # filenames being written right now
         # URLs an earlier download covered whose file is no longer here
@@ -52,10 +56,9 @@ class DownloadIndex:
                     continue
                 url, name = row.get("url"), row.get("file")
                 if url and row.get("gone"):
-                    self._gone.add(url)
+                    self._gone.update((url, fullsize_url(url)))
                 elif url and name:
-                    self._file_for[url] = name
-                    self._owner.setdefault(name, url)
+                    self._remember(url, name)
 
     @classmethod
     def for_model(cls, cfg: Config, slug: str) -> DownloadIndex:
@@ -64,6 +67,30 @@ class DownloadIndex:
             cfg.models_root() / slug,
             trust=not cfg.download.redownload_missing,
         )
+
+    def _remember(self, url: str, name: str) -> None:
+        self._file_for[url] = name
+        self._owner.setdefault(name, url)
+        full = fullsize_url(url)
+        if full != url:
+            self._small.setdefault(full, name)
+
+    def _small_name(self, url: str, posted: str) -> str | None:
+        if url in self._file_for:
+            return None
+        return self._small.get(url) or self._file_for.get(posted)
+
+    def small(self, url: str, posted: str = "") -> Path | None:
+        """The file here that was saved from a smaller copy of the picture at
+        url (or from posted, the picture its link showed), when url itself was
+        never downloaded."""
+        name = self._small_name(url, posted)
+        return self.folder / name if name and self._size(name) else None
+
+    def small_ones(self) -> list[str]:
+        """Addresses of the smaller copies that files here were saved from,
+        where the original was not fetched yet."""
+        return [url for url in self._file_for if (full := fullsize_url(url)) != url and self.small(full)]
 
     def _size(self, name: str) -> int | None:
         try:
@@ -80,9 +107,13 @@ class DownloadIndex:
             return self.folder / name
         return None
 
-    def is_gone(self, url: str) -> bool:
-        """Downloaded before, then deleted: only a trusted index keeps it gone."""
-        return self.trust and url in self._gone
+    def is_gone(self, url: str, posted: str = "") -> bool:
+        """Downloaded before (in full or as a smaller copy), then deleted:
+        only a trusted index keeps it gone."""
+        if not self.trust:
+            return False
+        name = self._small_name(url, posted)
+        return url in self._gone or posted in self._gone or (name is not None and not self._size(name))
 
     def mark_gone(self, urls: list[str]) -> None:
         with self._lock:
@@ -154,8 +185,7 @@ class DownloadIndex:
             self._in_flight.discard(name)
             new = [u for u in urls if self._file_for.get(u) != name]
             for u in urls:
-                self._file_for[u] = name
-                self._owner.setdefault(name, u)
+                self._remember(u, name)
             if not new:
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)

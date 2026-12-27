@@ -9,8 +9,10 @@ Only the standard library (plus libarchive-c for .rar/.7z, from the folder
 named in LIMITS_JSON), so it runs the same inside and outside the sandbox.
 Every file it writes is a new, flat, plain file in OUT_DIR: names lose their
 folders, entries that are folders, links or devices are skipped, and so is
-anything whose first bytes are not the photo or video its name says. It
-prints one JSON line per entry it skips and a last line with the totals.
+anything whose first bytes are not the photo or video its name says. Small
+previews of photos and videos that came out too are removed at the end
+(small_copies). It prints one JSON line per entry it skips and a last line
+with the totals.
 
 The parent checks every one of these limits again on what it finds in
 OUT_DIR, without trusting this process (see archives.check_output)."""
@@ -82,6 +84,85 @@ def safe_name(raw) -> str:
     return f"{encoded}{ext.lower()}" if encoded and ext else ""
 
 
+# ---- small copies of a file that is there in full ----
+#
+# Programs that save chats and profiles keep a small preview next to every
+# photo and video, and packs made from their folders bring those along. With
+# the folders gone they look like photos of their own, only blurry:
+#   Telegram Desktop  photo_1@<date>.jpg, a.jpg, b.mp4
+#                     + photo_1@<date>_thumb.jpg, a.jpg_thumb.jpg, b.mp4_thumb.jpg
+#   4K Stogram        x.jpg, reels/y.mp4  + .thumb.stogram/x.jpg, .thumb.stogram/y.jpg
+#   image hosts       x.jpg  + x.md.jpg, x.th.jpg
+#   fan-site rips     3024x4032_<id>.jpg  + 960x1280_<id>.jpg, 300x300_<id>.jpg
+_BESIDE = (re.compile(r"(.+)_thumb", re.S), re.compile(r"(.+)\.(?:md|th)", re.S))
+_SIZED = re.compile(r"(?:^|[\s_-])(\d{2,5})x(\d{2,5})_([0-9a-f]{16,})")
+_FOLDER = re.compile(r"(?<![a-z])thumb(?:s|nails?)?(?![a-z])")  # the word, so not "Thumbelina"
+# <w>x<h> in a name up to this side may be the copy; above, it is the full file.
+_SMALL_SIDE = 1280
+
+
+def _split(path: str) -> tuple[tuple[str, ...], str, str]:
+    """(folders, name without its extension, extension), all lowercase."""
+    parts = [part for part in re.split(r"[\\/]", path.lower()) if part not in ("", ".")]
+    stem, ext = os.path.splitext(parts[-1] if parts else "")
+    return tuple(parts[:-1]), stem, ext
+
+
+def _preview_folder(folders: tuple[str, ...]) -> int | None:
+    """Which of these folders holds previews (its position), if any does."""
+    return next((i for i, folder in enumerate(folders) if _FOLDER.search(folder)), None)
+
+
+def named_small(name: str) -> bool:
+    """A picture with a name that small copies get. Only the full file being
+    there too makes it one: small_copies."""
+    _, stem, ext = _split(name)
+    if ext not in IMAGE_EXT:
+        return False
+    sized = _SIZED.search(stem)
+    return any(p.fullmatch(stem) for p in _BESIDE) or bool(sized and max(int(sized[1]), int(sized[2])) <= _SMALL_SIDE)
+
+
+def small_copies(files: list[tuple[str, int]]) -> dict[int, int]:
+    """Which of these files (path, size in bytes) are only a smaller copy of
+    another one of them: index of the copy -> index of the full file. A
+    preview without its full file is not in it: it is all there is."""
+    split = [_split(path) for path, _ in files]
+    named: dict[tuple, list[int]] = {}  # by folder and name, with and without its extension
+    outside: dict[str, list[int]] = {}  # by name, those not in a preview folder
+    sized: dict[str, list[tuple[int, int]]] = {}  # <id> -> (pixels, index)
+    for i, (folders, stem, ext) in enumerate(split):
+        for key in {stem, stem + ext}:
+            named.setdefault((folders, key), []).append(i)
+        if _preview_folder(folders) is None:
+            outside.setdefault(stem, []).append(i)
+        m = _SIZED.search(stem)
+        if m:
+            sized.setdefault(m[3], []).append((int(m[1]) * int(m[2]), i))
+
+    copies: dict[int, int] = {}
+    for i, (folders, stem, ext) in enumerate(split):
+        if ext not in IMAGE_EXT:
+            continue
+        full: list[int] = []
+        for pattern in _BESIDE:
+            m = pattern.fullmatch(stem)
+            if m:
+                full += named.get((folders, m[1]), [])
+        at = _preview_folder(folders)
+        if at is not None:  # beside the preview folder, or in a folder beside it
+            full += [j for j in outside.get(stem, []) if split[j][0][:at] == folders[:at]]
+        m = _SIZED.search(stem)
+        if m:
+            pixels = int(m[1]) * int(m[2])
+            full += [j for other, j in sized[m[3]] if other >= 2 * pixels]
+        # Always one with more bytes, so of a chain of copies the biggest stays.
+        full = [j for j in full if files[j][1] > files[i][1]]
+        if full:
+            copies[i] = max(full, key=lambda j: files[j][1])
+    return copies
+
+
 class Stop(Exception):
     """The whole archive is abandoned (a limit was hit)."""
 
@@ -98,6 +179,8 @@ class Writer:
         self.files = 0
         self.skipped = 0
         self.names: set[str] = set()
+        # (path in the archive, name written, name it would have alone, size)
+        self.kept: list[tuple[str, str, str, int]] = []
 
     def skip(self, name, why: str) -> None:
         self.skipped += 1
@@ -116,7 +199,7 @@ class Writer:
             return
         if self.files >= self.max_files:
             raise Stop(f"more than {self.max_files} photos and videos")
-        stem, n = name[: -len(ext)], 1
+        wanted, stem, n = name, name[: -len(ext)], 1
         while name.lower() in self.names:
             n += 1
             name = f"{stem} ({n}){ext}"
@@ -146,6 +229,25 @@ class Writer:
                 self.total -= written
         self.names.add(name.lower())
         self.files += 1
+        path_inside = raw_name.decode("utf-8", "replace") if isinstance(raw_name, bytes) else raw_name
+        self.kept.append((path_inside, name, wanted, written))
+
+    def drop_previews(self) -> int:
+        """Remove small copies of files that came out too. Files that only
+        had to be numbered because of one ("x (2).jpg") get their name back."""
+        copies = small_copies([(path, size) for path, _, _, size in self.kept])
+        for i in copies:
+            _, name, _, size = self.kept[i]
+            os.unlink(os.path.join(self.out, name))
+            self.names.discard(name.lower())
+            self.files -= 1
+            self.total -= size
+        for i, (_, name, wanted, _) in enumerate(self.kept):
+            if i not in copies and name != wanted and wanted.lower() not in self.names:
+                os.rename(os.path.join(self.out, name), os.path.join(self.out, wanted))
+                self.names.discard(name.lower())
+                self.names.add(wanted.lower())
+        return len(copies)
 
 
 def read_zip(path: str, writer: Writer) -> None:
@@ -241,8 +343,9 @@ def main(argv: list[str]) -> int:
         reason = str(exc)
     except Exception as exc:  # a damaged archive: keep what came out before it
         reason = f"damaged archive: {exc.__class__.__name__}: {exc}"[:300]
+    previews = writer.drop_previews()
     print(json.dumps({"done": True, "files": writer.files, "bytes": writer.total, "skipped": writer.skipped,
-                      "stopped": reason}), flush=True)
+                      "previews": previews, "stopped": reason}), flush=True)
     return 0
 
 
