@@ -83,3 +83,15 @@ Python 3.14 stdlib server behind `tailscale serve`).
   https://www.healthline.com/health/healthy-sex/edging-orgasm-control (updated 2026-10-13) · checked 2026-12-23
 - No source found that putting a file at stake adds excitement: `unverified`, a design guess, which is why every length and odd can be changed and losing can be a bluff.
 - Holding on a phone: a transparent button over the picture with `touch-action: none`, `setPointerCapture` and a cancelled `contextmenu`; `pointercancel` counts as letting go, never as losing. Firefox also needs `preventDefault` on Space `keyup`, or it adds a click. Hold on a real Pixel 9a: `unverified`.
+
+## Picture quality of downloads (simp) · as of 2026-12-27
+- Where small pictures came from, measured on 51,159 pictures: previews out of Telegram exports and 4K Stogram folders kept as photos of their own (1,474), thumbnails uploaded next to the full picture in Bunkr albums (411), Twitter links without `name=orig` (26). GoonBox gives what was uploaded: 8 of 8 samples were byte for byte the host's original.
+- Twitter: `pbs.twimg.com/media/<id>.jpg` is at most 1200 px; `?name=orig` is the upload. Originals are .jpg or .png: `.webp?name=orig` and the wrong one of the two answer 404. 25 of 26 were bigger (1200x882 -> 4032x2962). gallery-dl asks for `orig` first too.
+  live test 2026-12-27; github.com/mikf/gallery-dl gallery_dl/extractor/twitter.py (changed 2026-04-04) · checked 2026-12-27
+- Telegram exports put `<file>_thumb.jpg` next to a file (`video_1@....mp4_thumb.jpg`); photos get `photo_1@..._thumb.jpg` (seen in the library, not in the docs). When the export left a big file out, only the preview is there. Telegram's own photos are at most 1280 px.
+  https://core.telegram.org/import-export (undated) · checked 2026-12-27
+- 4K Stogram keeps previews in `<account>/.thumb.stogram/`, same names as in `<account>/` and its subfolders (1,131 of 1,131 in one archive's listing). No documentation found.
+- The pairing rules in simp's `unpack_worker.small_copies` were right for 1,247 of 1,247 photo pairs in the library (compared as shrunken grey pictures: difference at most 4.5 of 255; two different photos differ by 30 or more).
+- `i0.wp.com/<site>/<path>` refuses us (403) while the site itself answers; GoonBox pages keep their id under every old domain (`jpg5.su/img/<name>.<id>` -> `goonbox.cr/img/<id>`).
+  installed cyberdrop-dl 10.10.0, crawlers/goonbox.py, pixhost.py, imgbox.py; live test · checked 2026-12-27
+- Not to be had: pixl.li (a Cloudflare bot check: not to be got around), ImgBB links posted as the 640 px copy without a viewer page, SimpCity's own attachments for now ("This attachment cannot be shown at this time. Please try back later.").
