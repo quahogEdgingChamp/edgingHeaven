@@ -303,14 +303,14 @@ const MODE_CARDS = [
     name: "Photo deck",
     blurb: "Photos one at a time. Pass, keep or love.",
     icon: "M4 5h16v11H4zM4 19h10",
-    stat: () => `${countOf("images").toLocaleString()} photos`,
+    stat: () => plural(countOf("images"), "photo", "photos"),
   },
   {
     mode: "toktinder",
     name: "Video deck",
     blurb: "Clips one at a time. Watch, skip or keep.",
     icon: "M4 5h16v14H4zM10 9l5 3-5 3z",
-    stat: () => `${countOf("videos").toLocaleString()} clips`,
+    stat: () => plural(countOf("videos"), "clip", "clips"),
   },
   {
     mode: "escalation",
@@ -331,7 +331,7 @@ const MODE_CARDS = [
     name: "Gallery",
     blurb: "Search and browse the whole library.",
     icon: "M4 5h6v6H4zM14 5h6v6h-6zM4 13h6v6H4zM14 13h6v6h-6z",
-    stat: () => `${(countOf("images") + countOf("videos")).toLocaleString()} files`,
+    stat: () => plural(countOf("images") + countOf("videos"), "file", "files"),
   },
   {
     mode: "ranked",
@@ -352,7 +352,7 @@ const MODE_CARDS = [
     name: "Feed",
     blurb: "Scroll clips one screen at a time. Double-tap to keep.",
     icon: "M7 4h10v16H7zM12 20v1",
-    stat: () => `${countOf("videos").toLocaleString()} clips`,
+    stat: () => plural(countOf("videos"), "clip", "clips"),
   },
 ];
 
