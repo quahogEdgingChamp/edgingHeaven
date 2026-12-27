@@ -44,6 +44,7 @@ function startSession() {
   state.session.running = true;
   state.session.edges = 0;
   state.session.startedAt = Date.now();
+  state.session.awayAt = 0;
   state.session.recentPaths = [];
   renderSessionPips();
   refreshSessionMedia(true);
@@ -55,6 +56,9 @@ function enterSession() {
   renderSessionPips();
   if (!controls.sessionStage.dataset.path) refreshSessionMedia(true);
   if (state.session.running) {
+    // The clock stood still while you were away, so the logged length does too.
+    if (state.session.awayAt) state.session.startedAt += Date.now() - state.session.awayAt;
+    state.session.awayAt = 0;
     runSessionTick();
     if (currentSessionPhase().kind !== "hold") {
       playerFor(controls.sessionVideo).play();
@@ -68,6 +72,7 @@ function enterSession() {
 
 function pauseSession() {
   stopSessionTimers();
+  if (state.session.running) state.session.awayAt ||= Date.now();
   playerFor(controls.sessionVideo).pause();
 }
 
