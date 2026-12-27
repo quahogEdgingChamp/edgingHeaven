@@ -193,12 +193,12 @@ function plural(count, one, many) {
 const DRAWER_SUMMARIES = {
   swipe: () => {
     const filter = ratingFilterValue("swipeRatingFilter");
-    const word = filter === "all" ? "every photo" : filter === "liked" ? "kept photos" : "unrated photos";
+    const word = { all: "every photo", liked: "kept photos", loved: "loved photos", unrated: "unrated photos" }[filter];
     return `Dealing ${word} — ${plural(state.swipeItems.length, "card", "cards")} in this deck.`;
   },
   toktinder: () => {
     const filter = ratingFilterValue("toktinderRatingFilter");
-    const word = filter === "all" ? "every clip" : filter === "liked" ? "kept clips" : "unrated clips";
+    const word = { all: "every clip", liked: "kept clips", loved: "loved clips", unrated: "unrated clips" }[filter];
     return `Dealing ${word} — ${plural(state.toktinderItems.length, "card", "cards")} in this deck.`;
   },
   escalation: () => {
@@ -223,7 +223,7 @@ const DRAWER_SUMMARIES = {
   },
   feed: () => {
     const filter = ratingFilterValue("feedRatingFilter");
-    const word = filter === "all" ? "every clip" : filter === "liked" ? "kept clips" : "unrated clips";
+    const word = { all: "every clip", liked: "kept clips", loved: "loved clips", unrated: "unrated clips" }[filter];
     const ending = state.settings.feedAutoAdvance ? "rolls on to the next" : "loops";
     return `Scrolling ${word}. Each one ${ending} when it ends.`;
   },
@@ -231,7 +231,7 @@ const DRAWER_SUMMARIES = {
     const pool = duelPool().length;
     const what = state.settings.duelKind === "videos" ? "clips" : state.settings.duelKind === "all" ? "files" : "photos";
     const filter = ratingFilterValue("duelRatingFilter");
-    const which = filter === "liked" ? `kept ${what}` : filter === "unrated" ? `unrated ${what}` : what;
+    const which = { liked: `kept ${what}`, loved: `loved ${what}`, unrated: `unrated ${what}` }[filter] || what;
     return `Comparing ${plural(pool, which.replace(/s$/, ""), which)} two at a time. ${plural(duel.count, "pick", "picks")} this visit.`;
   },
   rediscover: () => {
@@ -257,7 +257,7 @@ const DRAWER_SUMMARIES = {
 // "…, only the ones you kept." appended to a summary when Show narrows it.
 function filterNote(mode) {
   const filter = ratingFilterValue(`${mode}RatingFilter`);
-  return filter === "liked" ? " Only what you kept." : filter === "unrated" ? " Only what you have not rated." : "";
+  return filter === "liked" ? " Only what you kept." : filter === "loved" ? " Only what you loved." : filter === "unrated" ? " Only what you have not rated." : "";
 }
 
 function syncDrawerSummaries() {
