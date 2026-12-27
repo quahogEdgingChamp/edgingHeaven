@@ -3162,7 +3162,7 @@ html.soft body.immersive .video-transport { position: relative; inset: auto; hei
 html.soft body.immersive .swipe-stage { display: grid; grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 1fr); }
 html.soft body.immersive .swipe-card { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / minmax(0, 1fr); }
 html.soft body.immersive .swipe-card .stage-meta { grid-area: 2 / 1; }
-html.soft body.immersive .swipe-card .video-transport { grid-area: 3 / 1; justify-self: center; width: calc(100% - 24px); max-width: 720px; padding: 0 6px; border-radius: var(--r-md); background: rgb(28 28 33 / 0.62); }
+html.soft body.immersive .swipe-card .video-transport { grid-area: 3 / 1; justify-self: center; width: calc(100% - 24px); max-width: 720px; padding: 0 6px; border-radius: var(--r-md); background: rgb(28 28 33 / 0.8); }
 html.soft body.immersive .swipe-actions { grid-area: 4 / 1; z-index: 6; transition: opacity 300ms ease; }
 html.soft body.immersive .swipe-card .stamp-down { bottom: calc(var(--act-row) + var(--bar-row) + 24px); }
 /* Dangerous: its buttons never fade, so they stand under the picture and never on it. */
@@ -3183,6 +3183,8 @@ html.soft body.immersive:has(.mode-panel.active .video-transport:not([hidden])) 
 }
 /* The tools never lie on the stories, or on a post's sound button. */
 @media (max-width: 1040px) { html.soft body.immersive .mix-layout { padding-top: calc(60px + env(safe-area-inset-top)); } }
+html.soft body.immersive .duel-caption { padding-top: 44px; background: linear-gradient(transparent, rgb(0 0 0 / 0.68) 40px); }
+html.soft body.immersive :is(.duel-side:not(.is-champ) .duel-caption small, .transport-time) { color: #dddce4; }
 body.immersive .duel-arena:not(.survivor-arena) .duel-key { top: 70px; }
 body.immersive .mosaic-audio-dot { top: auto; bottom: 8px; }
 body.immersive .corner-1 { bottom: 92px; }
