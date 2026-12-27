@@ -214,9 +214,19 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     go(page, "swipe")
     before = page.evaluate("state.swipeIndex")
     page.evaluate("toast('A message ' + 'x'.repeat(80), 9000, { label: 'Undo', run() { window.undone = true; } })")
-    tap("#skipButton")
+
+    def touch(selector):
+        # Straight on the glass: tap() would wait until the message is gone.
+        box = page.locator(selector).bounding_box()
+        page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.wait_for_timeout(400)
+
+    touch("#skipButton")
     check("a message leaves the buttons free", page.evaluate("state.swipeIndex") == before + 1)
-    tap("#swipeDrawerToggle")
+    touch("#swipeDrawerToggle")
+    check("and the bottom row", page.evaluate("state.activeDrawer") == "swipe")
+    page.evaluate("state.activeDrawer || toggleDrawer('swipe')")
+    page.wait_for_timeout(350)
     box = page.evaluate("[workspaceToast.getBoundingClientRect().bottom, document.querySelector('.drawer.open').getBoundingClientRect().top]")
     check("and the options sheet", box[0] <= box[1], box)
     tap(".toast-action")
@@ -269,6 +279,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     page.evaluate("() => { state.settings.swipeRatingFilter = 'all'; invalidateMediaPools(); refreshMode('swipe'); }")
     go(page, "swipe")
     count = page.evaluate("state.library.images.length")
+    # A picture the browser still has would load without a connection.
+    page.context.route("**/media?*", lambda route: route.abort())
     page.context.set_offline(True)
     for _ in range(4):
         page.evaluate("skipDeckItem('swipe')")
@@ -281,6 +293,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     message = page.evaluate("postJson('/api/seen', {}).catch(error => error.message)")
     check("the message is in plain words", message.startswith("Could not reach the server"), message)
     page.context.set_offline(False)
+    page.context.unroute("**/media?*")
     page.wait_for_timeout(300)
     check("and the server hid nothing", not library.state.get("brokenPaths"), library.state.get("brokenPaths"))
     broken = library.media_dir / page.evaluate("state.library.images[0].path")
