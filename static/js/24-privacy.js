@@ -308,6 +308,12 @@ function resumeCurrentMode() {
     startMosaic();
   } else if (mode === "feed") {
     startFeed();
+  } else if (mode === "duel" || mode === "rediscover") {
+    // Their clips were paused; a locked page also lost them.
+    const clips = [...document.querySelectorAll(`#${mode}Mode video:not([hidden])`)];
+    if (clips.every((video) => video.getAttribute("src"))) clips.forEach((video) => playerFor(video).play());
+    else if (mode === "duel") startDuel();
+    else startRediscover();
   } else if (MODE_HANDLERS[mode]) {
     MODE_HANDLERS[mode].enter();
   }
