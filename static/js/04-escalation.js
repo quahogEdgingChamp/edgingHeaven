@@ -479,6 +479,7 @@ function onSwipePointerUp(event) {
   }
   resetSwipeCard(mode);
   if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
+    if (tapOnlyWoke()) return;
     if (mode === "toktinder") {
       playerFor(controls.toktinderVideo).tapToggle(event.clientX, toggleToktinderPlayback);
     } else if (mode === "rediscover") {

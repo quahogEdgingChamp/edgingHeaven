@@ -2410,8 +2410,9 @@
     <div id="cleanupViewer" class="cleanup-viewer" role="dialog" aria-modal="true" aria-label="File" hidden>
       <div class="cleanup-viewer-media">
         <img id="cleanupViewerImage" alt="" />
-        <video id="cleanupViewerVideo" playsinline controls loop hidden></video>
+        <video id="cleanupViewerVideo" playsinline loop hidden></video>
       </div>
+      <div id="cleanupViewerTransport" class="clip-bar" hidden></div>
       <div class="cleanup-viewer-bar">
         <div><strong id="cleanupViewerName"></strong><span id="cleanupViewerFolder"></span></div>
         <button id="cleanupViewerMark" class="ghost-button small-button"></button>
@@ -2443,9 +2444,10 @@
       <div class="lightbox-media">
         <button id="lightboxPrev" class="lightbox-nav prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-left" /></svg></button>
         <img id="lightboxImage" alt="" hidden />
-        <video id="lightboxVideo" playsinline controls hidden></video>
+        <video id="lightboxVideo" playsinline hidden></video>
         <button id="lightboxNext" class="lightbox-nav next" aria-label="Next"><svg aria-hidden="true"><use href="#i-right" /></svg></button>
       </div>
+      <div id="lightboxTransport" class="clip-bar" hidden></div>
       <div class="lightbox-actions">
         <button id="lightboxDislike" class="deck-button pass"><svg aria-hidden="true"><use href="#i-x" /></svg><span>Pass</span></button>
         <button id="lightboxMark" class="deck-button skip mark-button" hidden>Mark</button>

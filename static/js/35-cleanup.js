@@ -1653,12 +1653,15 @@ function bindCleanup() {
   // Sound follows the app-wide switch (set when it opens), so no volumeKey.
   // A clip that cannot be played is reported broken by the player and hidden
   // from the library; the viewer closes on it.
-  attachPlayer(el("cleanupViewerVideo"), {
+  const viewerPlayer = attachPlayer(el("cleanupViewerVideo"), {
+    transport: el("cleanupViewerTransport"),
+    gestures: true,
     onBroken: () => {
       closeCleanupViewer();
       toast("That clip could not be played, so it is hidden from the library. Settings can bring it back.");
     },
   });
+  el("cleanupViewerVideo").addEventListener("click", (event) => viewerPlayer.tapToggle(event.clientX));
   el("cleanupViewerClose").addEventListener("click", closeCleanupViewer);
   el("cleanupViewer").addEventListener("click", (event) => {
     if (event.target === el("cleanupViewer")) closeCleanupViewer();

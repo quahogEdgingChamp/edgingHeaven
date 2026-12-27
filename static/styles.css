@@ -931,7 +931,7 @@ body.immersive .corner-0 { top: 70px; }
 }
 .mix-sound svg { width: 18px; height: 18px; }
 .mix-clip-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
-.mix-clip-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.mix-clip-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: var(--accent); }
 .mix-media.is-kept::after {
   content: ""; position: absolute; top: 50%; left: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px;
   pointer-events: none; background: var(--keep); z-index: 2;
@@ -1551,16 +1551,6 @@ body.immersive .dangerous-card { max-width: none; border-radius: 0; }
 body.immersive .panel-note,
 body.immersive .dangerous-footnote,
 body.immersive .readonly-note { display: none; }
-body.immersive .swipe-actions,
-body.immersive .dangerous-actions {
-  position: fixed;
-  z-index: 6;
-  left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(92%, 520px);
-  transition: opacity 300ms ease;
-}
 body.immersive .swipe-actions .deck-button,
 body.immersive .dangerous-actions .deck-button:not(.keep) {
   background: var(--glass);
@@ -1570,11 +1560,6 @@ body.immersive .dangerous-actions .deck-button:not(.keep) {
 }
 body.immersive .swipe-actions .deck-button.keep { background: var(--keep); color: var(--accent-ink); }
 body.immersive .dangerous-actions kbd { display: none; }
-body.immersive .stage-meta { padding-bottom: 86px; }
-body.immersive .video-swipe-card .stage-meta { padding-bottom: 136px; }
-body.immersive .video-transport { bottom: 74px; }
-body.immersive .dangerous-card.is-video .dangerous-caption { bottom: 124px; }
-body.immersive .dangerous-caption { padding-bottom: 86px; }
 body.immersive.idle .swipe-actions,
 body.immersive.idle .stage-meta,
 body.immersive.idle .video-transport,
@@ -1727,12 +1712,6 @@ body.focus-mode .stage-meta { display: none; }
 }
 .gallery-tile.is-video.has-thumb::after { opacity: 1; }
 
-/* Floating deck buttons must never sit on a video's own controls: in the
-   immersive layout the Dangerous video stops above the button bar. */
-body.immersive .dangerous-card.is-video > video { height: calc(100% - 84px - env(safe-area-inset-bottom)); }
-body.immersive .dangerous-card.is-video .dangerous-caption { bottom: calc(132px + env(safe-area-inset-bottom)); padding-bottom: 16px; }
-body.immersive .dangerous-card .video-transport { bottom: calc(84px + env(safe-area-inset-bottom)); }
-
 /* ---------------------------------------------------------------- duel -- */
 .duel-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .duel-arena {
@@ -1799,7 +1778,6 @@ body.immersive .dangerous-card .video-transport { bottom: calc(84px + env(safe-a
 body.immersive .duel-layout { gap: 0; }
 body.immersive .duel-arena { gap: 2px; }
 body.immersive .duel-side { border-radius: 0; }
-body.immersive .duel-actions { position: fixed; z-index: 6; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
 body.immersive .duel-actions .deck-button { background: var(--glass); border-color: var(--glass-line); color: #fff; backdrop-filter: blur(10px); }
 
 /* Rediscover */
@@ -2489,6 +2467,12 @@ body.immersive .survivor-done { padding: calc(58px + env(safe-area-inset-top)) 1
 .player-transport .pt-time,
 .player-transport .pt-duration { font-variant-numeric: tabular-nums; font-size: 0.8125rem; color: var(--on-media); }
 .player-transport .pt-seek { flex: 1; min-width: 0; }
+/* Under a clip opened big: gallery preview and cleanup viewer. */
+.clip-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--on-media); touch-action: none; }
+.cleanup-viewer .clip-bar { padding: 4px 8px 0; background: rgba(0, 0, 0, 0.6); }
+/* Under a finger the thumb grows, so it can be seen. */
+.is-held input[type="range"].transport-seek::-webkit-slider-thumb { transform: scale(1.4); }
+.is-held input[type="range"].transport-seek::-moz-range-thumb { transform: scale(1.4); }
 
 /* Double-tap jump badge: "+10 s" on the side that was tapped. */
 .player-jump {
@@ -2803,6 +2787,8 @@ html.soft :is(.act-row, .stake-actions, .sweep-actions)[hidden] { display: none;
 html.soft :is(.swipe-actions, .dangerous-actions) .deck-button { flex: 1 1 0; max-width: none; padding: 0 6px; }
 /* Delete keeps its distance from what does no harm. */
 html.soft :is(#dangerousDelete, #survivorBothGo, #dfoldersDelete) { margin-right: 10px; }
+html.soft :is(#dgridCommit, #djunkCommit, #dsimilarCommit, .stake-actions .delete) { margin-left: 10px; }
+@media (min-width: 960px) { html.soft #dfoldersDelete { margin-left: 10px; } }
 html.soft #survivorBothGo { background: var(--danger-soft); color: var(--danger); }
 html.soft .duel-arena { gap: 3px; }
 html.soft #mosaicMode:has(.mosaic-tile) .panel-note { display: none; }
@@ -2872,7 +2858,7 @@ html.soft .escalation-progress, html.soft .escalation-stage-glow { display: none
 html.soft .escalation-stage:not(:has(.climb)) .escalation-progress { display: block; }
 
 /* ---- Grip, Fuse, Verdict: the counters on the picture, one big button under it ---- */
-html.soft .stake-board { position: absolute; z-index: 3; top: 0; left: 0; right: 0; gap: 4px 20px; padding: 14px 16px 44px; background: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 55%, transparent); pointer-events: none; }
+html.soft .stake-board { position: absolute; z-index: 3; top: 0; left: 0; right: 0; gap: 4px 20px; padding: 14px 16px 44px; background: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.55) calc(100% - 44px), transparent); pointer-events: none; }
 html.soft .stake-board :is(span, .stake-hint) { color: #dddce4; }
 html.soft .stake-cell strong { color: #f6f5f8; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; }
 html.soft .stake-bar { height: 6px; background-color: rgb(255 255 255 / 0.28); }
@@ -3163,19 +3149,52 @@ html.soft .lock-pad .lock-ok { background: var(--accent); }
    Full screen, and a phone held sideways: the picture is everything
    ========================================================================== */
 html.soft body.immersive .topbar { border: 0; border-radius: var(--r-md); background: var(--glass); backdrop-filter: none; }
-html.soft body.immersive :is(.swipe-actions, .dangerous-actions) { width: min(94%, 520px); min-height: 0; padding: 0; }
+/* Nothing here is held clear of anything by a hand-written distance: the words,
+   the video bar and the buttons are rows of one layout, so they cannot meet.
+   Only the message (.workspace-toast) floats, and it counts in the same two rows. */
+html.soft body.immersive { --act-row: calc(64px + var(--safe-b)); --bar-row: 56px; }
+html.soft body.immersive :is(.swipe-actions, .dangerous-actions, .duel-actions, .act-row) { height: var(--act-row); min-height: 0; padding: 8px 12px calc(8px + var(--safe-b)); }
+html.soft body.immersive .sweep-actions { padding: 16px 12px calc(8px + var(--safe-b)); }
+html.soft body.immersive :is(.swipe-actions, .dangerous-actions):not(.stake-actions) { max-width: 560px; margin: 0 auto; }
+html.soft body.immersive .video-transport { position: relative; inset: auto; height: var(--bar-row); padding: 0 12px; }
+/* Photos, Videos, Rediscover: the picture fills the screen, and its own words
+   and bar share the rows of the buttons that lie over it. */
+html.soft body.immersive .swipe-stage { display: grid; grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 1fr); }
+html.soft body.immersive .swipe-card { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / minmax(0, 1fr); }
+html.soft body.immersive .swipe-card .stage-meta { grid-area: 2 / 1; }
+html.soft body.immersive .swipe-card .video-transport { grid-area: 3 / 1; justify-self: center; width: calc(100% - 24px); max-width: 720px; padding: 0 6px; border-radius: var(--r-md); background: rgb(28 28 33 / 0.8); }
+html.soft body.immersive .swipe-actions { grid-area: 4 / 1; z-index: 6; transition: opacity 300ms ease; }
+html.soft body.immersive .swipe-card .stamp-down { bottom: calc(var(--act-row) + var(--bar-row) + 24px); }
+/* Dangerous: its buttons never fade, so they stand under the picture and never on it. */
+html.soft body.immersive .dangerous-card { display: flex; flex-direction: column; justify-content: flex-end; }
+html.soft body.immersive .dangerous-card .video-transport { order: 2; flex: none; }
+/* The shade starts above the words and runs on behind the rows below them. */
+html.soft body.immersive :is(.swipe-card .stage-meta, .dangerous-caption) { position: relative; inset: auto; z-index: 2; min-width: 0; padding: 60px 16px 10px; background: none; }
+html.soft body.immersive :is(.swipe-card .stage-meta, .dangerous-caption)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -160px; background: linear-gradient(transparent, rgb(0 0 0 / 0.72) 90px); }
+html.soft body.immersive .feed-item-meta { bottom: 0; padding-bottom: 72px; }
+/* A tap on a picture in Survivor deletes the other one: the tools get a strip of their own. */
+html.soft body.immersive .survivor-arena { margin-top: calc(60px + env(safe-area-inset-top)); }
+html.soft body.immersive .workspace-toast { bottom: calc(var(--act-row) + 8px); }
+html.soft body.immersive:has(.mode-panel.active .video-transport:not([hidden])) .workspace-toast { bottom: calc(var(--act-row) + var(--bar-row) + 8px); }
+/* Tiles are low when the phone lies on its side: there the message goes beside the tools. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html.soft body.immersive:is([data-mode="dgrid"], [data-mode="djunk"], [data-mode="dsimilar"], [data-mode="dfolders"], [data-mode="survivor"]) .workspace-toast {
+    top: max(6px, env(safe-area-inset-top)); bottom: auto; left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - var(--tools-w, 340px) - 32px); padding: 6px 12px; transform: none; animation: none; }
+}
+/* The tools never lie on the stories, or on a post's sound button. */
+@media (max-width: 1040px) { html.soft body.immersive .mix-layout { padding-top: calc(60px + env(safe-area-inset-top)); } }
+html.soft body.immersive .duel-caption { padding-top: 44px; background: linear-gradient(transparent, rgb(0 0 0 / 0.68) 40px); }
+html.soft body.immersive :is(.duel-side:not(.is-champ) .duel-caption small, .transport-time) { color: #dddce4; }
+body.immersive .duel-arena:not(.survivor-arena) .duel-key { top: 70px; }
+body.immersive .mosaic-audio-dot { top: auto; bottom: 8px; }
+body.immersive .corner-1 { bottom: 92px; }
 html.soft body.immersive .stake-board { padding-top: 68px; }
 html.soft body.immersive .blitz-pill { top: 68px; }
-html.soft body.immersive :is(.duel-actions, .sweep-actions, .act-row) { padding: 8px 12px calc(8px + var(--safe-b)); }
-html.soft body.immersive :is(.swipe-actions, .dangerous-actions, .duel-actions, .sweep-actions, .stake-actions) :is(.deck-button, .ghost-button):not(.keep, .delete) { border: 0; background: rgb(28 28 33 / 0.86); color: #f6f5f8; backdrop-filter: none; }
+html.soft body.immersive .swipe-actions .deck-button:not(.keep, .delete) { border: 0; background: rgb(28 28 33 / 0.86); color: #f6f5f8; backdrop-filter: none; }
+html.soft body.immersive :is(.dangerous-actions, .duel-actions, .sweep-actions) :is(.deck-button, .ghost-button):not(.keep, .delete) { border: 0; background: var(--button); color: var(--text); backdrop-filter: none; }
 html.soft body.immersive :is(.dangerous-actions, .sweep-actions, .stake-actions) .deck-button.delete { background: var(--delete); color: #fff; backdrop-filter: none; }
-html.soft body.immersive :is(#toktinderMode .stage-meta, #rediscoverMode .swipe-card:has(.video-transport:not([hidden])) .stage-meta) { padding-bottom: 114px; }
-html.soft body.immersive .stage-meta { padding-bottom: 70px; }
 html.soft body.immersive :is(.play-stage, .session-stage, .escalation-stage) .stage-meta { padding-bottom: 10px; }
-html.soft body.immersive .video-transport { bottom: 62px; }
-html.soft body.immersive .dangerous-caption { padding-bottom: 122px; bottom: 0; }
 html.soft body.immersive.idle .act-row { opacity: 0; transition: opacity 400ms ease; }
 html.soft body.immersive.idle .stake-run, html.soft body.immersive .act-row { transition: opacity 300ms ease; }
 html.soft body.immersive.idle .stake-run { opacity: 1; }
-html.soft body.immersive .stake-actions { position: static; transform: none; width: 100%; padding: 8px 12px calc(8px + var(--safe-b)); }
 html.soft #dlTarget { overflow-wrap: anywhere; }

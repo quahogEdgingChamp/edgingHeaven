@@ -336,14 +336,10 @@ function buildMixClip(post, article) {
   video.preload = "none";
   video.dataset.path = item.path;
   video.poster = thumbUrl(item.path);
-  attachPlayer(video, {
+  const player = attachPlayer(video, {
     mode: "mix",
     onReady: (element) => {
       if (element.videoWidth) setMixAspect(article, element.videoWidth, element.videoHeight);
-    },
-    onTime: (element) => {
-      const fill = shell.querySelector(".mix-clip-bar i");
-      if (fill && element.duration) fill.style.width = `${(element.currentTime / element.duration) * 100}%`;
     },
     onBroken: () => removeMixPost(post.id),
     onSkip: () => scrollMixBy(1),
@@ -358,6 +354,10 @@ function buildMixClip(post, article) {
   const bar = document.createElement("div");
   bar.className = "mix-clip-bar";
   bar.append(document.createElement("i"));
+  player.follow(bar, () => {
+    const length = player.length();
+    if (length) bar.firstChild.style.transform = `scaleX(${player.position() / length})`;
+  });
   shell.append(video, sound, bar);
   return shell;
 }

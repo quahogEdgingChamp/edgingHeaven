@@ -132,8 +132,13 @@ function initWorkspace() {
 
   // Immersive chrome wakes on any interaction and fades when left alone.
   ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(type =>
-    window.addEventListener(type, wakeIdle, { passive: true }));
+    // Capture: the video bar keeps its touches to itself, and still counts.
+    window.addEventListener(type, wakeIdle, { passive: true, capture: true }));
+  ["mousedown", "click"].forEach(type => window.addEventListener(type, dropWakingClick, true));
   LANDSCAPE_PHONE.addEventListener?.("change", syncImmersive);
+  // How much room the floating tools take, so a message can stand beside them.
+  const tools = document.querySelector(".topbar");
+  new ResizeObserver(() => document.body.style.setProperty("--tools-w", `${Math.ceil(tools.offsetWidth)}px`)).observe(tools);
   document.addEventListener("fullscreenchange", () => {
     // The browser's own Esc leaves fullscreen; leave focus with it.
     if (!document.fullscreenElement && state.focusMode) {

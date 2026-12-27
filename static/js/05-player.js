@@ -45,6 +45,9 @@
        // autoplay: true/false, or () => boolean asked when the metadata is in
      player.play(); player.pause(); player.toggle(); player.seek(seconds);
      player.setRate(rate); player.applyAudio(); player.release();
+     player.position(); player.length(); // seconds; kept while a dropped
+                                         // connection reloads the clip
+     player.follow(bar, paint)  // calls paint() so that a bar moves smoothly
      player.item; player.video; player.loaded (a frame has been shown)
      playerFor(video) // the Player attached to it, or undefined
 
@@ -57,6 +60,7 @@ const RESUME_LIMIT = 3;
 const FREEZE_MS = 3000;
 const SLOW_LOAD_MS = 8000;
 const JUMP_SECONDS = 10;
+const TIMEUPDATE_MS = 250; // about how often browsers send it
 const players = new WeakMap();
 
 function attachPlayer(video, options = {}) {
@@ -128,6 +132,7 @@ class Player {
     this.resumes = 0;
     this.resumeAt = 0;
     this.resumeBase = null;
+    this.knownLength = 0;
     this.overlay = null;
     this.slowTimer = 0;
     this.transportEl = null;
@@ -201,11 +206,38 @@ class Player {
     else this.pause();
   }
 
+  // A reload after a dropped connection knows neither the length nor the place
+  // until its metadata is in. The clip is the same, so say what was known.
+  resuming() {
+    const video = this.video;
+    return video.readyState === 0 && /&resume=\d+$/.test(video.getAttribute("src") || "");
+  }
+
+  position() {
+    return this.resuming() ? this.resumeAt : this.video.currentTime || 0;
+  }
+
+  // Some files never report a length; how far they can be sought will do.
+  length() {
+    const video = this.video;
+    if (this.resuming()) return this.knownLength;
+    const ranges = video.seekable;
+    const length = Number.isFinite(video.duration) ? video.duration
+      : video.duration === Infinity && ranges?.length ? ranges.end(ranges.length - 1) : 0;
+    this.knownLength = Number.isFinite(length) ? length : 0;
+    return this.knownLength;
+  }
+
   seek(seconds) {
     const video = this.video;
-    if (!video.getAttribute("src") || !Number.isFinite(video.duration)) return;
+    const length = this.length();
+    if (!video.getAttribute("src") || !length) return;
+    if (this.resuming()) {
+      this.resumeAt = clampNumber(seconds, 0, length);
+      return;
+    }
     try {
-      video.currentTime = clampNumber(seconds, 0, Math.max(0, video.duration - 0.05));
+      video.currentTime = clampNumber(seconds, 0, Math.max(0, length - 0.05));
     } catch (error) {
       /* not seekable yet */
     }
@@ -296,7 +328,7 @@ class Player {
     if (this.resumeBase !== base) { this.resumeBase = base; this.resumes = 0; }
     if (this.resumes >= RESUME_LIMIT) return false;
     this.resumes += 1;
-    const at = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    const at = this.position();
     const play = force || !video.paused || this.wantsPlay;
     this.resumeAt = at;
     reportPlayback(video, "resume", { attempt: this.resumes });
@@ -305,9 +337,9 @@ class Player {
       if (video.getAttribute("src") !== next) return;
       // A reload resets the rate to 1; Escalation and the stages run faster.
       video.playbackRate = this.rate ?? 1;
-      if (at > 0.1) {
-        const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.1) : at;
-        try { video.currentTime = Math.min(at, end); } catch (error) { /* plays from the start */ }
+      if (this.resumeAt > 0.1) {
+        const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.1) : this.resumeAt;
+        try { video.currentTime = Math.min(this.resumeAt, end); } catch (error) { /* plays from the start */ }
       }
       if (play) video.play().catch(() => {});
     }, { once: true });
@@ -431,11 +463,50 @@ class Player {
     overlay.querySelector("div").hidden = false;
   }
 
+  // ---- a bar that follows the clip ----
+  //
+  // timeupdate comes about four times a second, so on a short clip a bar that
+  // only listens to it jumps along. In between, paint() is called about once
+  // for every pixel the bar has to move. A long clip needs nothing extra, and
+  // there is no loop at all while the clip is paused or the bar cannot be seen.
+  follow(bar, paint) {
+    const video = this.video;
+    let waiting = false, gap = Infinity;
+    const step = () => {
+      waiting = false;
+      if (video.paused || video.ended) return;
+      paint();
+      plan();
+    };
+    const plan = () => {
+      if (waiting || gap >= TIMEUPDATE_MS) return;
+      waiting = true;
+      // A frame of a hidden page waits until the page is back.
+      if (gap < 17) requestAnimationFrame(step);
+      else setTimeout(() => requestAnimationFrame(step), gap);
+    };
+    video.addEventListener("timeupdate", () => {
+      paint();
+      const seen = !video.paused && !document.hidden && (bar.checkVisibility?.({ opacityProperty: true }) ?? true);
+      const pixels = seen ? bar.clientWidth * (window.devicePixelRatio || 1) : 0;
+      gap = pixels ? (this.length() / pixels / (video.playbackRate || 1)) * 1000 : Infinity;
+      plan();
+    });
+  }
+
   // ---- transport ----
   //
   // Play/pause, elapsed time, a seek bar, length and a sound button. The
-  // seek bar moves the clip only when it is let go (`change`), so a stray
-  // touch while swiping does not jump the clip.
+  // seek bar moves the clip only when it is let go, so a stray touch while
+  // swiping does not jump the clip.
+  //
+  // The browser's `change` cannot be trusted to say that a touch is over.
+  // Firefox sends `input` but no `change` when the touch is cancelled, when
+  // the finger comes back to where it began, and when the bar is switched off
+  // or hidden under the finger (the next clip loading). The bar then waited
+  // for good, through every next clip, until it was pressed again. So the
+  // finger itself is followed: `hold` lives from pointerdown until that
+  // pointer is up or cancelled, and is spent as soon as another clip loads.
 
   // The parts are found by data-pt="play|time|seek|duration|sound" inside
   // the container, so a mode can keep its own markup (and its own extra
@@ -465,7 +536,9 @@ class Player {
       if (button.querySelector("svg")) button.setAttribute("aria-label", text);
       else button.textContent = text;
     };
-    let dragging = false;
+    // { id, moved, spent }: the pointer on the seek bar. Spent: it no longer
+    // decides anything and the bar follows the clip again.
+    let hold = null;
     play?.addEventListener("click", () => this.toggle());
     // Sound is one switch for the whole app (state.audioUnlocked, the Sound
     // button in each mode), so the bar's sound button flips that switch
@@ -473,40 +546,106 @@ class Player {
     sound?.addEventListener("click", () => {
       toggleVideoAudio();
       this.applyAudio();
+      if (!this.options.volumeKey) video.muted = !state.audioUnlocked;
       sync();
     });
-    seek?.addEventListener("input", () => {
-      dragging = true;
-      if (time) time.textContent = formatClock(Number(seek.value));
-      paintRange(seek);
-    });
-    seek?.addEventListener("change", () => {
-      dragging = false;
-      this.seek(Number(seek.value));
-    });
+    let shown = -1; // where the bar was last put, -1 once a finger moved it
+    const letGo = () => {
+      // After a drag the arrow keys go back to what they did before it.
+      if (hold) seek.blur();
+      hold = null;
+      shown = -1;
+      container.classList.remove("is-held");
+      sync();
+    };
+    const spend = () => {
+      if (!hold) return;
+      hold.spent = true;
+      shown = -1;
+      container.classList.remove("is-held");
+    };
+    if (seek) {
+      seek.step = "any"; // whole tenths of a second made short clips stutter
+      seek.addEventListener("pointerdown", event => {
+        if (hold && !hold.spent) return; // a second finger
+        hold = { id: event.pointerId, moved: false, spent: false };
+        container.classList.add("is-held");
+      });
+      seek.addEventListener("input", () => {
+        // Not held: the keyboard (`change` follows), or what Firefox sends
+        // after a cancelled touch.
+        if (!hold || hold.spent) return;
+        hold.moved = true;
+        if (time) time.textContent = formatClock(Number(seek.value));
+        paintRange(seek);
+      });
+      seek.addEventListener("change", () => {
+        if (hold?.spent) return;
+        this.seek(Number(seek.value));
+        letGo();
+      });
+      // On the window and before anything else: the finger may be lifted far
+      // from the bar, and the container keeps these events to itself.
+      window.addEventListener("pointerup", event => {
+        if (event.pointerId !== hold?.id) return;
+        // The last `input`, and `change` if there is one, come after this.
+        const ending = hold;
+        setTimeout(() => {
+          if (hold !== ending) return;
+          if (ending.moved && !ending.spent) this.seek(Number(seek.value));
+          letGo();
+        }, 0);
+      }, true);
+      window.addEventListener("pointercancel", event => {
+        if (event.pointerId !== hold?.id) return;
+        spend();
+        const ending = hold;
+        setTimeout(() => { if (hold === ending) letGo(); }, 0);
+      }, true);
+      // A new first touch means the old one is gone, whatever became of it.
+      window.addEventListener("pointerdown", event => {
+        if (hold && event.isPrimary) letGo();
+      }, true);
+      ["emptied", "loadstart"].forEach(type => video.addEventListener(type, spend));
+    }
+    // The part that changes while a clip plays, written only when it differs.
+    const syncClock = () => {
+      if (hold && !hold.spent) return;
+      const at = this.position();
+      if (seek && at !== shown) {
+        shown = at;
+        seek.value = String(at);
+        paintRange(seek);
+      }
+      const words = formatClock(at);
+      if (time && time.textContent !== words) time.textContent = words;
+    };
     const sync = () => {
       const hasClip = !video.hidden && !!video.getAttribute("src");
       container.hidden = !hasClip;
       if (!hasClip) return;
-      // Some files never report a length; play/pause and sound still work.
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const duration = this.length();
       if (seek) {
-        seek.disabled = !duration;
-        seek.max = String(duration || 100);
+        seek.disabled = !duration || this.resuming();
+        const max = String(duration || 100);
+        if (seek.max !== max) {
+          seek.max = max;
+          shown = -1; // the same second is another place on the bar now
+        }
       }
       if (length) length.textContent = duration ? formatClock(duration) : "–:––";
-      if (!dragging) {
-        if (seek) { seek.value = String(video.currentTime); paintRange(seek); }
-        if (time) time.textContent = formatClock(video.currentTime);
-      }
+      syncClock();
       container.dataset.paused = String(video.paused);
       say(play, video.paused ? "Play" : "Pause");
       container.dataset.muted = String(video.muted);
       say(sound, video.muted ? "Sound on" : "Sound off");
       sound?.setAttribute("aria-pressed", String(!video.muted));
     };
-    ["loadstart", "loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied", "volumechange"]
+    ["loadstart", "loadedmetadata", "durationchange", "seeked", "play", "pause", "ended", "emptied", "volumechange"]
       .forEach(type => video.addEventListener(type, sync));
+    // A clip that never says how long it is grows while it loads.
+    video.addEventListener("progress", () => { if (video.duration === Infinity) sync(); });
+    this.follow(seek || container, syncClock);
     sync();
   }
 
@@ -569,7 +708,7 @@ class Player {
         clearTimeout(this.tapTimer);
         this.jumpedAt = now;
         total = (Math.sign(total) === side ? total : 0) + side * JUMP_SECONDS;
-        this.seek(video.currentTime + side * JUMP_SECONDS);
+        this.seek(this.position() + side * JUMP_SECONDS);
         badge.textContent = `${total > 0 ? "+" : "−"}${Math.abs(total)} s`;
         badge.dataset.side = side > 0 ? "right" : "left";
         badge.hidden = false;
