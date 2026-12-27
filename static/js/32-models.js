@@ -23,6 +23,7 @@ function modelFolders(model) {
 }
 
 function openModelPage(model) {
+  if (state.currentMode === "ranked" && state.ranked.model == null) state.ranked.scroll = el("rankedScroller").scrollTop;
   state.ranked.model = model;
   renderRanked();
   el("rankedScroller").scrollTo(0, 0);
@@ -31,6 +32,8 @@ function openModelPage(model) {
 function closeModelPage() {
   state.ranked.model = null;
   renderRanked();
+  // Back to the place in the list it was opened from.
+  el("rankedScroller").scrollTo(0, state.ranked.scroll || 0);
 }
 
 async function renderModelPage(model) {
