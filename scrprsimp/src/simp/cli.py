@@ -12,6 +12,7 @@ from rich.table import Table
 from .archives import link_excludes
 from .auth import assert_logged_in, build_client
 from .bookmarks import Bookmark, collect_targets
+from .cdl_errors import GONE, describe
 from .config import Config, load_config
 from .download import (
     ModelResult,
@@ -369,12 +370,17 @@ def _summarize(results: list[ModelResult], crawl_failed: int = 0) -> int:
     ok = sum(r.ok for r in results)
     skipped = sum(r.skipped for r in results)
     better = sum(r.better for r in results)
-    failed = sum(len(r.failed) for r in results)
+    host_failed = [f for r in results for f in r.host_failed]
+    lost = [f.kind == GONE for r in results for f in r.host_lost]
+    failed = sum(len(r.failed) for r in results) + len(host_failed)
     cdl_failed = [r.slug for r in results if r.cdl_failed]
     console.print(
         f"[bold]Summary:[/] {len(results)} model(s) · [green]{ok} downloaded[/] · "
         + (f"{better} replaced by their full size · " if better else "")
-        + f"{skipped} skipped · [red]{failed} failed[/] (direct)"
+        + f"{skipped} skipped · [red]{failed} failed[/]"
+        + (f": {describe(host_failed)}" if host_failed else "")
+        + (f" · {sum(lost)} deleted from their site" if any(lost) else "")
+        + (f" · {lost.count(False)} link(s) cyberdrop-dl cannot open" if not all(lost) else "")
         + (f" · {crawl_failed} incomplete crawl(s)" if crawl_failed else "")
     )
     if cdl_failed:

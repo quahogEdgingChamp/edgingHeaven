@@ -481,9 +481,14 @@ class JobTests(SimpCase):
         failed = self.root / "state" / "failed"
         failed.mkdir(parents=True)
         (failed / "a.jsonl").write_text('{"via": "direct", "url": "https://x/1.jpg"}\n{"via": "cdl", "exit": 1}\n')
-        (failed / "b.jsonl").write_text('{"via": "direct", "url": "https://x/2.jpg"}\n')
+        (failed / "b.jsonl").write_text(
+            '{"via": "direct", "url": "https://x/2.jpg", "reason": "HTTP 404"}\n'
+            '{"via": "cdl", "url": "https://bunkr.cr/a/x", "files": 150, "reason": "403 Forbidden"}\n'
+            '{"via": "cdl", "url": "https://bunkr.cr/f/y", "files": 1, "reason": "403 Forbidden"}\n')
         rows = self.call("/api/simp/status")[1]["failed"]
-        self.assertEqual(rows, [{"model": "a", "files": 1, "cyberdrop": True}, {"model": "b", "files": 1, "cyberdrop": False}])
+        self.assertEqual(rows, [
+            {"model": "a", "files": 1, "hostFiles": 0, "cyberdrop": True, "brokeOff": True, "reasons": [["failed", 1]]},
+            {"model": "b", "files": 1, "hostFiles": 151, "cyberdrop": True, "brokeOff": False, "reasons": [["403 Forbidden", 151], ["HTTP 404", 1]]}])
         job = self.call("/api/simp/jobs", {"action": "retry", "models": ["a"]})[1]["job"]
         self.assertEqual((job["args"], job["models"]), (["retry", "a"], ["a"]))
         self.assertEqual(self.finished(job["id"])["status"], "done")

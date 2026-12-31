@@ -337,10 +337,20 @@ class SimpJobs:
                 lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
             except (OSError, ValueError):
                 continue
+            # simp writes a row per file, or per link cyberdrop-dl did not get
+            # everything from ("files" says how many). One without a link:
+            # cyberdrop-dl itself broke off, and its whole list is run again.
+            reasons = collections.Counter()
+            for line in lines:
+                if line.get("url"):
+                    reasons[str(line.get("reason") or "failed")[:120]] += line.get("files") or 1
             rows.append({
                 "model": path.stem,
                 "files": sum(1 for line in lines if line.get("via") == "direct"),
+                "hostFiles": sum(line.get("files") or 1 for line in lines if line.get("via") == "cdl" and line.get("url")),
                 "cyberdrop": any(line.get("via") == "cdl" for line in lines),
+                "brokeOff": any(line.get("via") == "cdl" and not line.get("url") for line in lines),
+                "reasons": reasons.most_common(2),
             })
         return rows
 

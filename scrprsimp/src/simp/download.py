@@ -22,6 +22,7 @@ from rich.console import Console
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
 from . import archives, unpack_worker
+from .cdl_errors import BUSY, GONE, NO_ROOM, UNREADABLE, HostFailure, describe, read_failures
 from .config import Config
 from .content import ContentIndex, complete_files, swap_in
 from .filters import Budget, RunFilter
@@ -505,6 +506,11 @@ def export_url_list(path: Path, urls: list[str]) -> None:
     path.write_text("\n".join(urls) + ("\n" if urls else ""), encoding="utf-8")
 
 
+def read_url_list(path: Path) -> list[str]:
+    """The links in such a list; none when there is no list."""
+    return path.read_text(encoding="utf-8").split() if path.is_file() else []
+
+
 def cdl_paths(cfg: Config) -> dict[str, Path]:
     """Project-local cyberdrop-dl paths (not ~/.local)."""
     root = ensure_dir(cfg.resolve(cfg.paths.cdl_dir))
@@ -584,6 +590,7 @@ def run_cyberdrop_dl(
     stop: threading.Event | None = None,
     parallel: int = 0,
     staging: bool = False,
+    gentle: bool = False,
 ) -> int:
     """Invoke cyberdrop-dl on a URL list. Returns process exit code.
 
@@ -593,7 +600,8 @@ def run_cyberdrop_dl(
     only= "images" / "videos" skips the other type inside albums (it is not
     marked done, so a later run gets it). Setting stop ends the run early, as
     Ctrl-C would (its .part files stay for the next run). parallel > 0 lowers
-    how many files it fetches at once (its default is 15)."""
+    how many files it fetches at once (its default is 15). gentle: few files at
+    once with pauses between them, for hosts that were busy."""
     bin_name = cfg.download.cyberdrop_dl_bin
     resolved = shutil.which(bin_name) or shutil.which("cyberdrop-dl-patched") or shutil.which("cyberdrop")
     if not resolved:
@@ -609,15 +617,13 @@ def run_cyberdrop_dl(
     # CDL requires --cache-file / log paths to already exist (errors out otherwise).
     if not paths["cache"].is_file():
         paths["cache"].write_text("{}", encoding="utf-8")
-    for log_path in (
-        paths["log_main"],
-        paths["log_download_errors"],
-        paths["log_scrape_errors"],
-        paths["log_unsupported"],
-        paths["log_dedupe"],
-    ):
+    for log_path in (paths["log_main"], paths["log_dedupe"]):
         if not log_path.is_file():
             log_path.touch()
+    # What failed is read from these afterwards (cdl_errors.py). Emptied here:
+    # a run that stops before it starts them afresh must not leave the last one's.
+    for log_path in (paths["log_download_errors"], paths["log_scrape_errors"], paths["log_unsupported"]):
+        log_path.write_bytes(b"")
     if not paths["db"].is_file():
         paths["db"].touch()
     # cyberdrop-dl 10.10's `--hashing off` crashes its argument parser (IndexError
@@ -668,6 +674,9 @@ def run_cyberdrop_dl(
     if not keep_archives:
         # Skip archives / non-media inside host albums
         cmd.append("--no-non-media")
+    if gentle:
+        parallel = min(parallel or CDL_GENTLE, CDL_GENTLE)
+        cmd.extend(["--downloads.per-domain", "2", "--delay", "1", "--jitter", "2"])
     if parallel:
         cmd.extend(["--downloads", str(min(parallel, CDL_PARALLEL))])
     if only == "images":
@@ -864,6 +873,10 @@ class ModelResult:
     better: int = 0  # smaller copies replaced by their full size
     failed: list[tuple[MediaLink, str]] = field(default_factory=list)
     cdl_exit: int | None = None  # None = cyberdrop-dl not run
+    # What cyberdrop-dl was given: link → its type filter ("images", "videos", "").
+    cdl_links: dict[str, str] = field(default_factory=dict)
+    host_failed: list[HostFailure] = field(default_factory=list)  # to retry
+    host_lost: list[HostFailure] = field(default_factory=list)  # deleted, or cyberdrop-dl cannot open it
 
     @property
     def cdl_failed(self) -> bool:
@@ -885,9 +898,12 @@ def write_failures(
     result: ModelResult,
     *,
     tried: set[str] | None = None,
-    only: str = "",
 ) -> None:
     """Record what failed for `simp retry`; remove the file once nothing has.
+
+    A "direct" row is one file. A "cdl" row is one link cyberdrop-dl did not get
+    all files from, or, without "url", the whole list of the model's last run
+    (state/cdl_<model>.txt), when cyberdrop-dl itself broke off.
 
     tried: the addresses a run that took only part of the thread looked at.
     Earlier failures outside them stay listed (the run said nothing about those)."""
@@ -904,10 +920,21 @@ def write_failures(
                 continue
             if old.get("via") == "direct" and fullsize_url(old.get("url") or "") not in tried:
                 rows.append(old)
-            elif old.get("via") == "cdl" and result.cdl_exit is None:
-                rows.append(old)  # cyberdrop-dl did not run this time
-    if result.cdl_failed:
-        rows.append({"via": "cdl", "thread": thread_url, "exit": result.cdl_exit, "only": only})
+            elif old.get("via") == "cdl" and any(url not in result.cdl_links for url in _cdl_row_links(cfg, result.slug, old)):
+                rows.append(old)
+    whole = {"via": "cdl", "thread": thread_url, "exit": result.cdl_exit, "only": next(iter(result.cdl_links.values()), "")}
+    if result.cdl_failed and set(_cdl_row_links(cfg, result.slug, whole)) == set(result.cdl_links):
+        rows.append(whole)
+    else:
+        broke_off = f"cyberdrop-dl exited {result.cdl_exit}"
+        files: dict[str, list[str]] = {link: [] for link in result.cdl_links} if result.cdl_failed else {}
+        for failure in result.host_failed:
+            files.setdefault(failure.link, []).append(failure.reason)
+        for link, reasons in files.items():
+            rows.append({
+                "via": "cdl", "thread": thread_url, "url": link, "only": result.cdl_links.get(link, ""),
+                "files": len(reasons), "reason": max(reasons, key=reasons.count) if reasons else broke_off,
+            })
     if not rows:
         path.unlink(missing_ok=True)
         return
@@ -915,6 +942,13 @@ def write_failures(
     path.write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
     )
+
+
+def _cdl_row_links(cfg: Config, slug: str, row: dict) -> list[str]:
+    """The links a "cdl" row of the failed list stands for (see write_failures)."""
+    if row.get("url"):
+        return [row["url"]]
+    return read_url_list(cfg.resolve(cfg.paths.state_dir) / f"cdl_{slug}.txt")
 
 
 def _run_direct(
@@ -956,6 +990,70 @@ CDL_SETTLED_SECONDS = 30.0
 # default 15): files in flight when it is stopped can still finish.
 CDL_COUNT_EVERY = 1.0
 CDL_PARALLEL = 15
+
+# What a busy host refused (503, 429, a timeout) is asked for again in the same
+# run: after each of these pauses (seconds), at most CDL_GENTLE files at once,
+# and only as long as the pass before still brought some in.
+CDL_AGAIN_AFTER = (20.0, 60.0, 120.0)
+CDL_GENTLE = 3
+
+
+def _cdl_passes(
+    cfg: Config,
+    urls_file: Path,
+    out: Path,
+    result: ModelResult,
+    *,
+    stop: threading.Event | None = None,
+    **options,
+) -> int:
+    """Run cyberdrop-dl on a list, then again, slower, on what a busy host or a
+    broken connection cost, as long as that brings files in (CDL_AGAIN_AFTER).
+    What is still missing afterwards goes into result. Returns the exit code."""
+    given = read_url_list(urls_file)
+    only = options.get("only", "")
+    result.cdl_links.update(dict.fromkeys(given, only))
+    paths = cdl_paths(cfg)
+    if stop is not None:
+        options["stop"] = stop
+    code = run_cyberdrop_dl(cfg, urls_file, out, **options)
+    failures = read_failures(paths, given)
+    again_file = cfg.resolve(cfg.paths.state_dir) / f"cdl_{result.slug}.again.txt"
+    try:
+        for pause in CDL_AGAIN_AFTER:
+            busy = [f for f in failures if f.kind == BUSY]
+            if code or not busy or (stop is not None and stop.is_set()) or any(f.reason == NO_ROOM for f in failures):
+                break
+            console.print(f"  {len(busy)} files to ask for again, slower, in {pause:.0f} s: {describe(busy)}")
+            if stop is None:
+                time.sleep(pause)
+            elif stop.wait(pause):
+                break
+            links = list(dict.fromkeys(f.link for f in busy))
+            export_url_list(again_file, links)
+            code = run_cyberdrop_dl(cfg, again_file, out, gentle=True, **options)
+            if code:
+                break
+            # A link asked for again (an album) was gone through completely:
+            # this pass says what is still missing from it.
+            failures = [f for f in failures if f.link not in links] + read_failures(paths, links)
+            if sum(f.kind == BUSY for f in failures) >= len(busy):
+                break
+    finally:
+        again_file.unlink(missing_ok=True)
+    lost = {kind: [f for f in failures if f.kind == kind] for kind in (GONE, UNREADABLE)}
+    failed = [f for f in failures if f.kind not in lost]
+    result.host_failed += failed
+    result.host_lost += lost[GONE] + lost[UNREADABLE]
+    for failure in failed:  # one that could not be traced back to a link given
+        result.cdl_links.setdefault(failure.link, only)
+    if failed:
+        console.print(f"  [red]failed: {len(failed)} files:[/] {describe(failed)}")
+    if lost[GONE]:
+        console.print(f"  deleted from their site: {describe(lost[GONE])}")
+    if lost[UNREADABLE]:
+        console.print(f"  links cyberdrop-dl cannot open: {describe(lost[UNREADABLE])}")
+    return code
 
 
 def _run_cdl(
@@ -1064,7 +1162,7 @@ def _run_cdl(
         finished = False
         try:
             extra = {"stop": enough, "parallel": budget.left} if budget is not None else {}
-            result.cdl_exit = run_cyberdrop_dl(cfg, urls_file, staging, only=only, staging=True, **extra)
+            result.cdl_exit = _cdl_passes(cfg, urls_file, staging, result, only=only, staging=True, **extra)
             finished = result.cdl_exit == 0 and not enough.is_set()
         finally:
             stop.set()
@@ -1076,11 +1174,11 @@ def _run_cdl(
         if waiting:
             console.print(f"  {waiting} more finished files wait in {staging} for the next download of {result.slug}")
     else:
-        result.cdl_exit = run_cyberdrop_dl(cfg, urls_file, dest, only=only)
+        result.cdl_exit = _cdl_passes(cfg, urls_file, dest, result, only=only)
     if result.cdl_failed:
         console.print(
             f"  [yellow]cyberdrop-dl exited {result.cdl_exit}.[/] "
-            f"URLs kept in {urls_file} — `{rerun or f'simp retry {result.slug}'}` reruns it"
+            f"Its links are kept: `{rerun or f'simp retry {result.slug}'}` runs it again"
         )
 
 
@@ -1145,10 +1243,11 @@ def download_model(
                 check_space(cfg, dest)  # it skipped what did not fit: stop here too
     except DriveFull:
         # Files never tried are not failures; only record the real ones.
-        if result.failed or result.cdl_failed:
-            write_failures(cfg, thread_url, result, tried=tried, only=filt.only)
+        result.host_failed = [f for f in result.host_failed if f.reason != NO_ROOM]
+        if result.failed or result.cdl_failed or result.host_failed:
+            write_failures(cfg, thread_url, result, tried=tried)
         raise
-    write_failures(cfg, thread_url, result, tried=tried, only=filt.only)
+    write_failures(cfg, thread_url, result, tried=tried)
     return result
 
 
@@ -1217,7 +1316,11 @@ def later_model(cfg: Config, slug: str) -> ModelResult:
     """Download the slow-host links saved by --slow-later. The list is dropped
     once cyberdrop-dl gets through it, and kept when it stops early (Ctrl-C,
     a crash, a full drive), so the next `simp later` goes on with it:
-    cyberdrop-dl skips what it finished and resumes its .part files."""
+    cyberdrop-dl skips what it finished and resumes its .part files.
+
+    Files it got through to but could not have join the model's failures, for
+    `simp retry`. They must not stay in this list: Edging Heaven takes a list
+    written while this runs for a new one, and would start this again for ever."""
     urls_file = later_path(cfg, slug)
     check_space(cfg, cfg.models_root())
     dest = ensure_dir(cfg.models_root() / slug)
@@ -1230,9 +1333,11 @@ def later_model(cfg: Config, slug: str) -> ModelResult:
     if not drop_excluded(cfg, urls_file):
         return result
     check_space(cfg, dest)
-    _run_cdl(cfg, urls_file, dest, result, rerun=f"simp later {slug}", only=later_only(cfg, slug))
+    only = later_only(cfg, slug)
+    _run_cdl(cfg, urls_file, dest, result, rerun=f"simp later {slug}", only=only)
     check_space(cfg, dest)
     if not result.cdl_failed:
+        write_failures(cfg, "", result, tried=set())
         urls_file.unlink(missing_ok=True)
         urls_file.with_suffix(".only").unlink(missing_ok=True)
     return result
@@ -1249,8 +1354,7 @@ def retry_model(client: httpx.Client, cfg: Config, slug: str) -> ModelResult:
     result = ModelResult(slug)
     # Stopped for space: the list stays as it was, and the next retry reruns it.
     _retry_rows(client, cfg, slug, dest, rows, result)
-    only = next((r.get("only") or "" for r in rows if r.get("via") == "cdl"), "")
-    write_failures(cfg, thread_url, result, only=only)
+    write_failures(cfg, thread_url, result)
     return result
 
 
@@ -1285,22 +1389,30 @@ def _retry_rows(client: httpx.Client, cfg: Config, slug: str, dest: Path, rows: 
     if direct:
         _run_direct(client, cfg, slug, dest, direct, result)
 
-    cdl_row = next((r for r in rows if r.get("via") == "cdl"), None)
-    urls_file = cfg.resolve(cfg.paths.state_dir) / f"cdl_{slug}.txt"
     if moved and not cfg.download.use_cyberdrop_dl:
         result.failed.extend((link, "needs cyberdrop-dl") for link in moved)
-    elif moved:
-        if cdl_row and urls_file.is_file():
-            urls = urls_file.read_text(encoding="utf-8").split() + [link.url for link in moved]
+        moved = []
+    # One cyberdrop-dl run per type filter the failed runs had: usually one.
+    lists: dict[str, list[str]] = {}
+    for row in rows:
+        if row.get("via") == "cdl":
+            lists.setdefault(row.get("only") or "", []).extend(_cdl_row_links(cfg, slug, row))
+    if moved:
+        lists.setdefault("", []).extend(link.url for link in moved)
+    urls_file = cfg.resolve(cfg.paths.state_dir) / f"cdl_{slug}.retry.txt"
+    try:
+        for only, urls in lists.items():
             export_url_list(urls_file, list(dict.fromkeys(urls)))
-        else:
-            _queue_cdl(cfg, slug, moved)
-        cdl_row = cdl_row or {}
-    if cdl_row is not None:
-        if cfg.download.use_cyberdrop_dl and urls_file.is_file():
-            if drop_excluded(cfg, urls_file):  # all excluded now: nothing left to fail
-                check_space(cfg, dest)
-                _run_cdl(cfg, urls_file, dest, result, only=cdl_row.get("only") or "")
-                check_space(cfg, dest)
-        else:
-            result.cdl_exit = cdl_row.get("exit", 1)  # couldn't rerun — keep it listed
+            if not urls or not drop_excluded(cfg, urls_file):
+                continue  # all excluded now: nothing left to fail
+            if not cfg.download.use_cyberdrop_dl:
+                result.cdl_links.update(dict.fromkeys(urls, only))  # cannot run them: they stay listed
+                result.cdl_exit = 1
+                continue
+            before = result.cdl_exit or 0
+            check_space(cfg, dest)
+            _run_cdl(cfg, urls_file, dest, result, only=only)
+            result.cdl_exit = result.cdl_exit or before
+            check_space(cfg, dest)
+    finally:
+        urls_file.unlink(missing_ok=True)

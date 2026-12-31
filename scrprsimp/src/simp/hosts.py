@@ -135,6 +135,11 @@ def _url_key(url: str) -> tuple[str, str]:
     return site, parsed.path.rstrip("/")
 
 
+def site_of(url: str) -> str:
+    """The site a link belongs to, for messages: its host, or "bunkr" for all of Bunkr's."""
+    return _url_key(url)[0]
+
+
 def is_excluded_url(url: str, exclude: list[str] | None = None) -> bool:
     """True if the URL is one config exclude_urls never downloads (same page on
     any mirror of its host, with or without https://)."""

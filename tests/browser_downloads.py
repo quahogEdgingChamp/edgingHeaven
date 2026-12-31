@@ -627,8 +627,22 @@ with tempfile.TemporaryDirectory(prefix="heaven-downloads-") as tmp:
             small.evaluate("() => showBookmarkTab('add')")
             overflow = small.evaluate("() => [...document.querySelectorAll('#bookmarksMode *')].filter(n => n.getClientRects().length && n.getBoundingClientRect().right > 360.5).map(n => n.id || n.className || n.tagName)")
             check("360 px: nothing in Bookmarks → Add & login sticks out", not overflow, overflow)
+            status["failed"] = [
+                {"model": "from-an-older-server", "files": 3, "cyberdrop": True},
+                {"model": "refused", "files": 1, "hostFiles": 151, "cyberdrop": True, "brokeOff": False,
+                 "reasons": [["403 Forbidden", 151], ["ClientConnectorDNSError", 1]]},
+                {"model": "broke-off", "files": 0, "hostFiles": 0, "cyberdrop": True, "brokeOff": True, "reasons": []},
+            ]
             small.evaluate("() => setMode('downloads')")
+            small.wait_for_function("() => document.querySelectorAll('#dlFailed li').length === 3")
+            words = small.eval_on_selector_all("#dlFailed .subtle", "ns => ns.map(n => n.textContent)")
+            check("Failed downloads: how many files and why, from an older server too", words == [
+                "3 files and a cyberdrop-dl run (hosts like Bunkr, GoFile) failed",
+                "152 files failed: 151 × 403 Forbidden, 1 × ClientConnectorDNSError",
+                "a cyberdrop-dl run (hosts like Bunkr, GoFile) failed",
+            ], words)
             small.wait_for_timeout(200)
+            small.locator("#dlFailedSection").screenshot(path=str(SHOTS / "phone-failed.png"))
             overflow = small.evaluate("() => [...document.querySelectorAll('#downloadsMode *')].filter(n => n.getClientRects().length && n.getBoundingClientRect().right > 360.5).map(n => n.id || n.className || n.tagName)")
             check("360 px: nothing on the Downloads page sticks out", not overflow, overflow)
             browser.close()

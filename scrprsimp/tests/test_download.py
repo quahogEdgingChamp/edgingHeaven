@@ -7,9 +7,11 @@ import httpx
 import pytest
 
 import simp.download as download
+from simp.cdl_errors import UNREADABLE, read_failures
 from simp.config import Config
 from simp.download import (
     cdl_exclude_regex,
+    cdl_paths,
     direct_download_one,
     download_direct_batch,
     download_model,
@@ -311,7 +313,8 @@ def test_cyberdrop_starts_through_simps_corrections(cfg, tmp_path, monkeypatch, 
     assert f"Running {download.CDL_START} download" in capsys.readouterr().out
 
 
-def test_real_cyberdrop_accepts_command(cfg, tmp_path, monkeypatch):
+@pytest.mark.parametrize("gentle", [False, True])
+def test_real_cyberdrop_accepts_command(cfg, tmp_path, monkeypatch, gentle):
     """The installed cyberdrop-dl must parse simp's options (a bad one exits 1 at once)."""
     import shutil
     import sys
@@ -324,8 +327,11 @@ def test_real_cyberdrop_accepts_command(cfg, tmp_path, monkeypatch):
     cfg.download.max_file_bytes = 4294967295
     cfg.download.min_free_bytes = 1
     urls = tmp_path / "urls.txt"
-    urls.write_text("https://example.invalid/unsupported\n")  # no crawler: no request
-    assert run_cyberdrop_dl(cfg, urls, tmp_path / "out") == 0
+    link = "https://example.invalid/unsupported"  # no crawler: no request
+    urls.write_text(link + "\n")
+    assert run_cyberdrop_dl(cfg, urls, tmp_path / "out", gentle=gentle) == 0
+    # It says so in its CSV file, in the form simp reads.
+    assert [(f.link, f.kind) for f in read_failures(cdl_paths(cfg), [link])] == [(link, UNREADABLE)]
 
 
 @pytest.mark.parametrize("compressed", [False, True])

@@ -260,6 +260,16 @@ function renderDownloadJobs(jobs) {
   }));
 }
 
+// "158 files failed: 156 × 403 Forbidden, 2 × HTTP 404". A server from before
+// 2026-12-31 sends no hostFiles and no reasons, only that cyberdrop-dl failed.
+function downloadFailedWords(row) {
+  const files = row.files + (row.hostFiles || 0);
+  const brokeOff = row.hostFiles === undefined ? row.cyberdrop : row.brokeOff;
+  const what = [files ? plural(files, "file", "files") : "", brokeOff ? "a cyberdrop-dl run (hosts like Bunkr, GoFile)" : ""];
+  const why = (row.reasons || []).map(([reason, count]) => `${count.toLocaleString()} × ${reason}`).join(", ");
+  return `${what.filter(Boolean).join(" and ")} failed${why ? `: ${why}` : ""}`;
+}
+
 function renderDownloadFailed(failed) {
   el("dlFailedSection").hidden = !failed.length;
   el("dlRetryAll").hidden = failed.length < 2;
@@ -271,8 +281,7 @@ function renderDownloadFailed(failed) {
     name.textContent = row.model;
     const meta = document.createElement("span");
     meta.className = "subtle";
-    meta.textContent = [row.files ? plural(row.files, "file", "files") : "", row.cyberdrop ? "a cyberdrop-dl run (hosts like Bunkr, GoFile)" : ""]
-      .filter(Boolean).join(" and ") + " failed";
+    meta.textContent = downloadFailedWords(row);
     text.append(name, meta);
     const actions = document.createElement("div");
     actions.className = "dl-row-actions";
