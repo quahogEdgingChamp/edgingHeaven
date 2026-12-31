@@ -108,3 +108,15 @@ Python 3.14 stdlib server behind `tailscale serve`).
 - `i0.wp.com/<site>/<path>` refuses us (403) while the site itself answers; GoonBox pages keep their id under every old domain (`jpg5.su/img/<name>.<id>` -> `goonbox.cr/img/<id>`).
   installed cyberdrop-dl 10.10.0, crawlers/goonbox.py, pixhost.py, imgbox.py; live test · checked 2026-12-27
 - Not to be had: pixl.li (a Cloudflare bot check: not to be got around), ImgBB links posted as the 640 px copy without a viewer page, SimpCity's own attachments for now ("This attachment cannot be shown at this time. Please try back later.").
+
+## cyberdrop-dl-patched 10.10.0 · installed for simp (scrprsimp/.venv) · as of 2026-12-30
+- It exits 0 however many files it failed on, and never asks again after a 503. Failures are only in its CSV lists (`download_errors.csv`, `scrape_errors.csv`, `unsupported_urls.csv`), started afresh on every run.
+  installed source; live runs · checked 2026-12-30
+- Bunkr signs every download at an address that is built in, and moved it at the end of December 2026: every file answered 403. Bunkr's own file pages name the current one (`var signUrl`). Fixed upstream on 2026-12-29, not in a release yet (newest: 10.18.0 of 2026-12-07). simp's launcher (`simp/launch/`) does the same until then: 156 of 156 refused files came.
+  github.com/Cyberdrop-DL/cyberdrop-dl issue 2248, commit a7871d9bf (2026-12-29); live test · checked 2026-12-30
+- TurboVid answers 503 to many requests in a row. 60 videos refused earlier, headers only: 46 answered at full speed, the other 14 with 2 at a time and 1-3 s pauses. Its download addresses run out while they wait (410): asking again gives a new one.
+  live test · checked 2026-12-30
+- Filester (.sh, .si, .me, .gg) is supported. In 81 saved thread pages it was the only file host simp dropped; the other sites were profiles.
+  installed source; two archives with 657 files downloaded · checked 2026-12-30
+- Pictures on Bunkr's old servers (`i8.bunkr.ru/<name>`) open as `bunkr.cr/f/<name>` (19 of 23); old videos (`cdnN.bunkr.ru`) are gone (0 of 34).
+  live test · checked 2026-12-30

@@ -94,6 +94,13 @@ Threads are crawled incrementally: `state/crawl/` remembers each thread's links 
 last page, so the next run only fetches from that page on (plus any page that failed).
 Use `--full-crawl` after changing `images` / `videos` / `exclude_extensions`.
 
+Links to sites simp has no rule for (Instagram, OnlyFans, a new file host) are named:
+`left out: 6 links to sites simp does not download from (instagram.com 2, …)`. They are
+kept in the crawl cache (`left_out`), so when a file host is added to `CDL_HOST_HINTS`
+in `hosts.py`, the next run picks its links up without reading the thread again. Until
+2026-12-31 such links were dropped without a word (that is how two filester.sh archives
+went missing), so a thread read before then has all its pages read once more.
+
 Forum page requests can overlap: `scrape.page_concurrency` defaults to **2**,
 with a maximum of **4**. `delay_min` / `delay_max` still pace the start of each
 additional page request. This helps when responses are slow without launching
@@ -330,13 +337,34 @@ simp retry                    # everything listed in state/failed/
 simp retry sofia-gomez        # just these models
 ```
 
-Failed direct files and failed cyberdrop-dl runs are recorded per model in
-`state/failed/<model>.jsonl`; the file disappears once nothing is left failing.
+What failed is recorded per model in `state/failed/<model>.jsonl`; the file disappears
+once nothing is left failing. One line is one direct file, or one link cyberdrop-dl did
+not get everything from (`files` and `reason` say how many and why), or, without a
+`url`, a cyberdrop-dl run that broke off: then the whole `cdl_<model>.txt` runs again.
 A forum attachment that fails shows the forum's own words as the reason. "This
 attachment cannot be shown at this time. Please try back later." is a problem on
 SimpCity's side (seen on 2026-12-27): retry another day.
 
 Do **not** run two `simp`/`cyberdrop-dl` jobs that share `state/cdl/cyberdrop.db` at the same time.
+
+### What cyberdrop-dl could not download
+
+cyberdrop-dl exits 0 however many files it failed on, and never asks a busy host again.
+After each run simp reads its three CSV lists (`cdl_errors.py`) and sorts them:
+
+| Kind | Examples | What simp does |
+|---|---|---|
+| Busy | 503, 429, timeouts, a download address that ran out (410) | Asks again in the same run, up to three times, a few files at once with pauses, as long as the last pass brought files in |
+| Refused | 403, 509 (quota used up), a password, a site that is down | Counts it as failed: summary, exit code 1, the failed list, `simp retry` |
+| Deleted | 404 | Says how many. Not a failure |
+| Cannot be opened | a site or kind of page cyberdrop-dl has nothing for | Says how many. Not a failure |
+
+```text
+  14 files to ask for again, slower, in 20 s: 14 from turbo.cr (503 Service Unavailable)
+Summary: 1 model(s) · 57 downloaded · 113 skipped · 156 failed: 156 from bunkr (403 Forbidden)
+```
+
+Pixeldrain's 403 is a captcha it wants solved in a browser: those stay on the failed list.
 
 ### Clear / reset
 
@@ -351,6 +379,10 @@ simp clear history cache logs crawl
 ```
 
 ### Retry videos only (cyberdrop-dl)
+
+simp starts cyberdrop-dl through `src/simp/launch/cyberdrop_dl_simp.py` (see "Notes",
+Bunkr). By hand, `cyberdrop-dl` below works for every host but Bunkr; for Bunkr, write
+`python scrprsimp/src/simp/launch/cyberdrop_dl_simp.py` in its place.
 
 ```bash
 cyberdrop-dl download \
@@ -446,7 +478,8 @@ state/
   cdl_<slug>.txt               # host URLs for cyberdrop-dl
   cdl_<slug>.jsonl             # same + thread page provenance
   post_resolve_cache.json
-  crawl/<host>_<thread>.json   # per-thread links, last page crawled, failed pages, gaps (never read)
+  crawl/<host>_<thread>.json   # per-thread links, last page crawled, failed pages, gaps (never read),
+                               # links left out, pages an older simp read (stale)
   done/<model>.jsonl           # direct downloads: URL → filename
   content/<model>.jsonl        # SHA-256 cache for unchanged existing files
   failed/<model>.jsonl         # what `simp retry` reruns
@@ -467,7 +500,7 @@ config.toml
 
 | Source | Handler |
 |--------|---------|
-| Bunkr, GoFile, Cyberdrop, Pixeldrain, Mega, Saint, Turbo, GoonBox (also as jpg5/6/7), Erome, … | `cyberdrop-dl` |
+| Bunkr, GoFile, Cyberdrop, Pixeldrain, Mega, Saint, Turbo, Filester, GoonBox (also as jpg5/6/7), Erome, … | `cyberdrop-dl` |
 | `/attachments/`, pixhost, imgbox, simp CDN, any other direct picture or video | built-in direct HTTP |
 
 ### Pipeline (`simp download`)
@@ -525,10 +558,14 @@ Direct files log like:
 - cyberdrop-dl keeps its own config, cache and logs in `state/cdl/appdata/`
   (`CDL_APPDATA_FOLDER`), not `~/.config`/`~/.cache`/`~/.local/state`, so it also runs
   inside Edging Heaven's sandboxed service. It needs `ffmpeg` for HLS videos.
-- cyberdrop-dl exits 0 even when single files fail; those are in
-  `state/cdl/logs/download_errors.csv`, and the next run of the same thread retries them.
+- cyberdrop-dl exits 0 even when files fail: see "What cyberdrop-dl could not download".
+  The next run of the same thread tries them again too.
+- Bunkr asks an address of its own to approve every download, and moved it at the end of
+  December 2026. cyberdrop-dl 10.10 to 10.18 ask the old one and get 403 for every file.
+  `src/simp/launch/cyberdrop_dl_simp.py` starts cyberdrop-dl with the address Bunkr's own
+  page names (`signUrl`). Upstream fixed it on 2026-12-29 (issue 2248, not yet in a
+  release); with a version that has the fix the launcher changes nothing and can go.
 - CDL history lives in `state/cdl/cyberdrop.db` (not next to the files). Deleting model folders does **not** clear that memory — use `simp clear history`.
-- Bunkr/turbo `503` / timeouts are host flakiness; retry the same `cdl_*.txt` later.
 
 ## Tests
 
