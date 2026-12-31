@@ -44,7 +44,7 @@ UNSUPPORTED = {
 }
 VIDEO_LIKE = MP4_EXTENSIONS | MATROSKA_EXTENSIONS | TS_EXTENSIONS | set(UNSUPPORTED)
 IMAGE_FAMILIES = {
-    ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".gif": "gif",
+    ".jpg": "jpeg", ".jpeg": "jpeg", ".jfif": "jpeg", ".png": "png", ".gif": "gif",
     ".webp": "webp", ".avif": "avif", ".bmp": "bmp",
 }
 # Movie indexes larger than this are not read for the DRM checks; the

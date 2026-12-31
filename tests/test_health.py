@@ -71,12 +71,13 @@ class CheckFileTests(unittest.TestCase):
                            ("g.gif", b"GIF89a" + b"\0" * 20), ("h.webp", b"RIFF\0\0\0\0WEBPVP8 " + b"\0" * 20),
                            ("i.avif", b"\0\0\0\x1cftypavif" + b"\0" * 20), ("j.mp4", movie(fragmented=True)),
                            # A PNG under a .jpg name still shows: browsers sniff pictures.
-                           ("k.jpg", PNG), ("notes.txt", b"hello")):
+                           ("k.jpg", PNG), ("l.jfif", JPEG), ("notes.txt", b"hello")):
             self.assertEqual(kind_of(write(self.dir, name, data)), (None, None), name)
 
     def test_empty(self):
         self.assertEqual(kind_of(write(self.dir, "a.mp4", b"")), ("empty", "error"))
         self.assertEqual(kind_of(write(self.dir, "a.jpg", b"")), ("empty", "error"))
+        self.assertEqual(kind_of(write(self.dir, "a.jfif", b"")), ("empty", "error"))
 
     def test_mpeg_ts_under_any_video_name(self):
         for name in ("a.mp4", "b.mkv", "c.mov", "d.avi", "e.ts"):

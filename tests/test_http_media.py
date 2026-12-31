@@ -43,6 +43,20 @@ class MediaHTTPTests(unittest.TestCase):
             self.assertEqual(headers["Content-Range"], "bytes */10")
             self.assertEqual(body, b"")
 
+    def test_a_jfif_picture_is_listed_and_served_as_a_jpeg(self):
+        """simp unpacks .jfif files out of archives; the app left them out."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            picture = root / "media/model/photo.jfif"
+            picture.parent.mkdir(parents=True)
+            picture.write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + b"\0" * 40)
+            library = MediaLibrary(root / "media", root / "state.json")
+            library.scan()
+            self.assertEqual([row["path"] for row in library.catalog["images"]], ["model/photo.jfif"])
+            status, headers, body = self.serve(picture)
+            self.assertEqual((status, headers["Content-Type"]), (200, "image/jpeg"))
+            self.assertEqual(body, picture.read_bytes())
+
     def test_open_ranges_are_bounded(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "clip.webm"

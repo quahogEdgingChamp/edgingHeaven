@@ -29,12 +29,16 @@ from simpjobs import SimpError, SimpJobs, tree_bytes, valid_model
 IMAGE_EXTENSIONS = {
     ".jpg",
     ".jpeg",
+    ".jfif",  # a JPEG, as some Windows programs name it
     ".png",
     ".gif",
     ".webp",
     ".bmp",
     ".avif",
 }
+
+# Python does not know this one by itself, only from the system's list.
+mimetypes.add_type("image/jpeg", ".jfif")
 
 VIDEO_EXTENSIONS = {
     ".mp4",
