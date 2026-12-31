@@ -108,6 +108,19 @@ def had_small(cfg, folder, data=png(120, 90), url=SMALL, name="X.jpg"):
 # ---- the rules
 
 
+def test_bunkrs_former_picture_servers():
+    """Posts from 2022-24 show pictures straight from servers that are gone;
+    the picture's page has the same name (checked on 23 links, 2026-12-30)."""
+    page = "https://bunkr.cr/f/"
+    assert fullsize_url("https://i8.bunkr.ru/Screenshot_1-gSlyoCKR.png") == page + "Screenshot_1-gSlyoCKR.png"
+    assert fullsize_url("https://i-burger.bunkr.ru/1536x2048_ab-k7NwGWPj.jpeg?x=1") == page + "1536x2048_ab-k7NwGWPj.jpeg"
+    assert fullsize_url("https://i.bunkr.ru/a.jpg") == page + "a.jpg"
+    for same in ("https://i-wiener.bunkr.ru/thumbs/bc9e.png", "https://cdn9.bunkr.ru/x.mp4", "https://bunkr.cr/f/abc", "https://i8.bunkr.ru/"):
+        assert fullsize_url(same) == same
+    link = classify_url("https://i8.bunkr.ru/a-gSlyoCKR.png")
+    assert link.prefer_cdl and link.url == page + "a-gSlyoCKR.png" and link.posted == "https://i8.bunkr.ru/a-gSlyoCKR.png"
+
+
 @pytest.mark.parametrize("posted,full", [
     # Twitter: without name=orig at most 1200 px; the original is a jpg or png
     (SMALL, FULL),

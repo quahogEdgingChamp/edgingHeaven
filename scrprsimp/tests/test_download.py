@@ -275,6 +275,42 @@ def test_cyberdrop_command(cfg, tmp_path, monkeypatch, deduplicate):
     assert kw["env"]["CDL_APPDATA_FOLDER"] == str(tmp_path / "state" / "cdl" / "appdata")
 
 
+def test_cyberdrop_starts_through_simps_corrections(cfg, tmp_path, monkeypatch, capsys):
+    """The command is run by its own Python, through launch/cyberdrop_dl_simp.py."""
+    import sys
+
+    exe = tmp_path / "bin" / "cyberdrop-dl"
+    exe.parent.mkdir()
+    exe.write_text(f"#!{sys.executable}\nprint('its own start')\n")
+    start = [sys.executable, str(download.CDL_START)]
+    assert download.CDL_START.is_file()
+    assert download.cdl_command(str(exe)) == start
+    # Not a Python script, or one whose Python cannot be told: as it is.
+    for first in ("#!/bin/sh", "#!/usr/bin/env python3", "\x7fELF", ""):
+        exe.write_text(first + "\n")
+        assert download.cdl_command(str(exe)) == [str(exe)], first
+    assert download.cdl_command("/nowhere/cyberdrop-dl") == ["/nowhere/cyberdrop-dl"]
+
+    calls = []
+
+    class FakePopen:
+        def __init__(self, cmd, **kw):
+            calls.append(cmd)
+
+        def wait(self, timeout=None):
+            return 0
+
+    exe.write_text(f"#!{sys.executable}\n")
+    monkeypatch.setattr(download.shutil, "which", lambda name: str(exe))
+    monkeypatch.setattr(download.subprocess, "Popen", FakePopen)
+    urls = tmp_path / "urls.txt"
+    urls.write_text("https://bunkr.si/a/x\n")
+    assert run_cyberdrop_dl(cfg, urls, tmp_path / "out") == 0
+    # Edging Heaven knows it by "download" and a name starting with cyberdrop.
+    assert calls[0][:3] == [*start, "download"] and Path(calls[0][1]).name.startswith("cyberdrop")
+    assert f"Running {download.CDL_START} download" in capsys.readouterr().out
+
+
 def test_real_cyberdrop_accepts_command(cfg, tmp_path, monkeypatch):
     """The installed cyberdrop-dl must parse simp's options (a bad one exits 1 at once)."""
     import shutil

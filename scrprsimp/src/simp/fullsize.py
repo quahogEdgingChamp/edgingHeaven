@@ -61,6 +61,13 @@ def _step(url: str) -> str:
         # The original is stored as .jpg or .png; .webp exists only for the small ones.
         return f"https://{host}{m[1]}.{'png' if ext == 'png' else 'jpg'}?name=orig"
 
+    if re.fullmatch(r"i(\d+|-[a-z]+)?\.bunkrr?\.[a-z]+", host):
+        # Bunkr's former picture servers (i8.bunkr.ru, i-burger.bunkr.ru) are
+        # gone; the picture's page still opens under the same name.
+        m = re.fullmatch(r"/([^/]+)", path)
+        if m and _IMAGE_NAME.search(m[1]):
+            return f"https://bunkr.cr/f/{m[1]}"
+
     if re.fullmatch(r"i\d\.wp\.com", host):
         # https://i0.wp.com/<site>/<path>?w=300&ssl=1: everything in the query is
         # for the proxy, except q, which holds the site's own query.

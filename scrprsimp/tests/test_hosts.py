@@ -10,6 +10,13 @@ def test_classify_bunkr():
     assert link.kind == MediaKind.ALBUM
 
 
+def test_filester_goes_to_cyberdrop_dl():
+    # It has several domains, and posts use them all.
+    for url in ("https://filester.sh/d/o6mVrQw", "https://filester.me/f/9f69860268b5da17", "https://filester.gg/d/iIfQsy7"):
+        link = classify_url(url)
+        assert link is not None and link.prefer_cdl, url
+
+
 def test_classify_attachment():
     link = classify_url("https://simpcity.cr/attachments/photo-jpg.99999/")
     assert link is not None

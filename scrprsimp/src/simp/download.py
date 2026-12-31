@@ -556,6 +556,25 @@ def cdl_exclude_regex(exclude: list[str] | None, keep_archives: frozenset[str] =
     return "(?i)" + "|".join(parts) if parts else None
 
 
+CDL_START = Path(__file__).with_name("launch") / "cyberdrop_dl_simp.py"
+
+
+def cdl_command(resolved: str) -> list[str]:
+    """How to start the cyberdrop-dl command found at resolved: through
+    launch/cyberdrop_dl_simp.py, which corrects what the installed version gets
+    wrong, run by the Python the command names in its first line. A command
+    that is not a Python script is started as it is."""
+    try:
+        with open(resolved, "rb") as fh:
+            first = fh.readline(4096)
+    except OSError:
+        return [resolved]
+    python = first[2:].decode("utf-8", "replace").strip() if first.startswith(b"#!") else ""
+    if os.path.isabs(python) and "python" in os.path.basename(python) and os.access(python, os.X_OK):
+        return [python, str(CDL_START)]
+    return [resolved]
+
+
 def run_cyberdrop_dl(
     cfg: Config,
     urls_file: Path,
@@ -608,7 +627,7 @@ def run_cyberdrop_dl(
 
     # Keep db/cache/logs inside the project instead of ~/.local/share/cyberdrop-dl
     cmd = [
-        resolved,
+        *cdl_command(resolved),
         "download",
         "--config-file",
         str(paths["config"]),
@@ -674,7 +693,8 @@ def run_cyberdrop_dl(
     # CDL_APPDATA_FOLDER in the environment still wins.
     env = dict(os.environ)
     env.setdefault("CDL_APPDATA_FOLDER", str(paths["appdata"]))
-    console.print(f"[bold]Running[/] {' '.join(cmd)}")
+    # Without the interpreter in front: the page shows the first word's name.
+    console.print(f"[bold]Running[/] {' '.join(cmd[cmd.index('download') - 1:])}")
     try:
         proc = subprocess.Popen(cmd, env=env)
     except FileNotFoundError:

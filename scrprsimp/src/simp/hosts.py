@@ -16,6 +16,7 @@ CDL_HOST_HINTS = (
     "pixeldrain.com",
     "mega.nz",
     "mega.io",
+    "filester.",
     "saint2.",
     "saint.",
     "turbovid.",

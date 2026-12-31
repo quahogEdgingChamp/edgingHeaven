@@ -225,6 +225,9 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(cdl_run_paths(argv), {"out": Path("/srv/in/model"), "db": Path("/s/cyberdrop.db"), "log": Path("/s/logs/downloader.log")})
         self.assertIsNone(cdl_run_paths(["/x/bin/simp", "-c", "config.toml", "thread", "-o", "a", "--db", "b", "--log-file", "c"]))
         self.assertIsNone(cdl_run_paths(argv[:8]))
+        # simp starts it through its own file (scrprsimp/src/simp/launch/).
+        start = next((Path(simpjobs.__file__).parent / "scrprsimp" / "src" / "simp" / "launch").glob("*.py"))
+        self.assertEqual(cdl_run_paths([argv[0], str(start), *argv[2:]]), cdl_run_paths(argv))
         self.assertEqual(cdl_file_name("https://c5.cdn.cr/storage/media/Tameeka-ppv--4--x.mp4?n=Tameeka+ppv+(4).mp4"), "Tameeka ppv (4).mp4")
         self.assertEqual(cdl_file_name("https://pixeldrain.com/api/file/wvV1psZ7?download"), "wvV1psZ7")
 
