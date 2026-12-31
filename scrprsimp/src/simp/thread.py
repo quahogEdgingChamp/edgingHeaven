@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -24,6 +25,7 @@ from .hosts import (
     is_wanted,
     link_to_dict,
     links_from_rows,
+    site_of,
     with_thread_page,
 )
 from .net import bounded_results, get_retry
@@ -36,11 +38,14 @@ _PAGE_RE = re.compile(r"/page-(\d+)", re.I)
 
 
 class CrawlLinks(list[MediaLink]):
-    """Usable links plus pages that must be retried; list-compatible for callers."""
+    """Usable links plus pages that must be retried; list-compatible for callers.
 
-    def __init__(self, links=(), *, failed_pages=()):
+    left_out: links to sites simp does not download from (url → thread page)."""
+
+    def __init__(self, links=(), *, failed_pages=(), left_out=()):
         super().__init__(links)
         self.failed_pages = tuple(sorted(set(failed_pages)))
+        self.left_out: dict[str, int] = dict(left_out)
 
 
 def _max_thread_page(soup: BeautifulSoup) -> int:
@@ -75,15 +80,23 @@ def _unwrap_redirect(url: str) -> str:
     return url
 
 
+def _leaves_forum(url: str, page_url: str) -> bool:
+    """A web link to another site. The forum's other domains (simpcity.su for
+    simpcity.cr) are not one."""
+    parts, forum = urlparse(url), (urlparse(page_url).hostname or "").split(".")
+    name = forum[-2] if len(forum) > 1 else forum[0]
+    return parts.scheme in ("http", "https") and bool(parts.hostname) and name not in parts.hostname
+
+
 def extract_media_from_html(
     html: str,
     page_url: str,
     cfg: Config,
     *,
     thread_page: int = 1,
-) -> list[MediaLink]:
+) -> CrawlLinks:
     soup = BeautifulSoup(html, "lxml")
-    found: list[MediaLink] = []
+    found = CrawlLinks()
     seen: set[str] = set()
     # Pictures that only preview the link around them (see below), and for
     # the links simp fetches itself, the preview to fall back on.
@@ -105,8 +118,18 @@ def extract_media_from_html(
             return None
         return link
 
+    def leave_out(raw_url: str) -> None:
+        """Remember a link no rule covers, unless something else explains it:
+        a preview, a file type or a kind of media that is not wanted."""
+        url = address(raw_url) if raw_url else ""
+        if (_leaves_forum(url, page_url) and fullsize_url(url) not in previews and not is_excluded_ext(url, excludes)
+                and classify_url(url, exclude_extensions=excludes) is None):
+            found.left_out.setdefault(url, thread_page)
+
     def add(raw_url: str, source: str) -> None:
         link = resolve(raw_url, source)
+        if not link and source in ("href", "embed", "bbimage"):
+            leave_out(raw_url)
         if not link or link.url in seen:
             return
         seen.add(link.url)
@@ -205,7 +228,19 @@ def _load_crawl_cache(path: Path, cfg: Config) -> dict | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
-    links = links_from_rows(data.get("links", []), exclude_extensions=link_excludes(cfg))
+    excludes = link_excludes(cfg)
+    links = links_from_rows(data.get("links", []), exclude_extensions=excludes)
+    # Before 2026-12-31 links to unknown sites were dropped without a trace:
+    # those pages are read once more.
+    stale = data.get("stale", []) if "left_out" in data else range(1, int(data.get("last_page") or 1) + 1)
+    data["stale"] = {int(page) for page in stale}
+    left_out: dict[str, int] = {}
+    for row in data.get("left_out", []):
+        known = links_from_rows([row], exclude_extensions=excludes)  # a site simp has learned since
+        links += known
+        if not known:
+            left_out[row["url"]] = row.get("thread_page") or 1
+    data["left_out"] = left_out
     data["links"] = _unique([
         l for l in links if is_wanted(l, cfg.download.images, cfg.download.videos)
     ])
@@ -219,6 +254,9 @@ def _save_crawl_cache(
     failed: list[int],
     links: list[MediaLink],
     gaps: list[int] = (),
+    *,
+    left_out: dict[str, int],
+    stale: list[int] = (),
 ) -> None:
     # "thread" and "last_page" first: Edging Heaven reads only the file's head.
     ensure_dir(path.parent)
@@ -232,7 +270,10 @@ def _save_crawl_cache(
                 # Pages up to last_page never read (a run that took only some
                 # pages): the next whole-thread run reads them.
                 "gaps": sorted(gaps),
+                # Pages read by a simp that did not note what it left out.
+                "stale": sorted(stale),
                 "links": [link_to_dict(l) for l in links],
+                "left_out": [{"url": url, "thread_page": page} for url, page in left_out.items()],
             },
             ensure_ascii=False,
         ),
@@ -243,7 +284,7 @@ def _save_crawl_cache(
 
 def _fetch_pages(
     client: httpx.Client, thread_url: str, cfg: Config, todo: list[int]
-) -> tuple[dict[int, list[MediaLink]], list[int]]:
+) -> tuple[dict[int, CrawlLinks], list[int]]:
     """Read these thread pages, a few at a time: ({page: links}, failed pages)."""
 
     def paced_pages():
@@ -258,7 +299,7 @@ def _fetch_pages(
         return extract_media_from_html(r.text, str(r.url), cfg, thread_page=page)
 
     workers = max(1, min(cfg.scrape.page_concurrency, 4))
-    pages: dict[int, list[MediaLink]] = {}
+    pages: dict[int, CrawlLinks] = {}
     failed: list[int] = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for page, links in bounded_results(pool, fetch_page, paced_pages(), workers):
@@ -278,6 +319,19 @@ def _unique(links: list[MediaLink]) -> list[MediaLink]:
             seen.add(link.url)
             unique.append(link)
     return unique
+
+
+def _add_page(fresh: list[MediaLink], left_out: dict[str, int], page: CrawlLinks) -> None:
+    fresh.extend(page)
+    for url, number in page.left_out.items():
+        left_out.setdefault(url, number)
+
+
+def _say_left_out(left_out: dict[str, int]) -> None:
+    if left_out:
+        sites = Counter(site_of(url) for url in left_out).most_common()
+        words = ", ".join(f"{site} {n}" for site, n in sites[:8]) + (", …" if len(sites) > 8 else "")
+        console.print(f"    left out: {len(left_out)} links to sites simp does not download from ({words})")
 
 
 def _usable(response: httpx.Response | None) -> bool:
@@ -308,12 +362,15 @@ def crawl_thread(
     start = int(cached.get("last_page") or 1) if cached else 1
     retry_pages = {int(p) for p in cached.get("failed_pages", [])} if cached else set()
     gaps = {int(p) for p in cached.get("gaps", [])} if cached else set()
+    stale = cached["stale"] if cached else set()
+    left_out: dict[str, int] = cached["left_out"] if cached else {}
 
     if cached:
         console.print(
             f"  crawling [cyan]{thread_url}[/] from page {start} "
             f"({len(old_links)} links cached"
             + (f", {len(gaps)} pages never read" if gaps else "")
+            + (f", {len(stale)} pages to read once more for links it used to drop" if stale else "")
             + ")"
         )
     else:
@@ -329,22 +386,24 @@ def crawl_thread(
     start = _page_of(str(first.url))
     last_page = max(_max_thread_page(BeautifulSoup(first.text, "lxml")), start)
 
-    fresh = extract_media_from_html(first.text, str(first.url), cfg, thread_page=start)
+    fresh: list[MediaLink] = []
+    _add_page(fresh, left_out, extract_media_from_html(first.text, str(first.url), cfg, thread_page=start))
     todo = sorted(
-        p for p in (set(range(start + 1, last_page + 1)) | retry_pages | gaps) - {start} if p <= last_page
+        p for p in (set(range(start + 1, last_page + 1)) | retry_pages | gaps | stale) - {start} if p <= last_page
     )
     found, failed = _fetch_pages(client, thread_url, cfg, todo)
     for page in sorted(found):
-        fresh.extend(found[page])
+        _add_page(fresh, left_out, found[page])
 
     unique = _unique(old_links + fresh)
-    _save_crawl_cache(cache_file, thread_url, last_page, failed, unique)
+    _save_crawl_cache(cache_file, thread_url, last_page, failed, unique, left_out=left_out)
     new = len(unique) - len(old_links)
     console.print(
         f"    → {len(unique)} media URLs ({new} new, {last_page} "
         f"page{'s' if last_page != 1 else ''})"
     )
-    return CrawlLinks(unique, failed_pages=failed)
+    _say_left_out(left_out)
+    return CrawlLinks(unique, failed_pages=failed, left_out=left_out)
 
 
 # Asks XenForo for the last page: a page past the end redirects there.
@@ -371,8 +430,10 @@ def crawl_pages(
     old_last = int(cached.get("last_page") or 0) if cached else 0
     old_failed = {int(p) for p in cached.get("failed_pages", [])} if cached else set()
     old_gaps = {int(p) for p in cached.get("gaps", [])} if cached else set()
+    stale = cached["stale"] if cached else set()
+    left_out: dict[str, int] = cached["left_out"] if cached else {}
     # Read before and complete: everything below the cached last page.
-    covered = set(range(1, old_last)) - old_failed - old_gaps
+    covered = set(range(1, old_last)) - old_failed - old_gaps - stale
 
     console.print(f"  crawling [cyan]{thread_url}[/], thread pages {spec.text}")
     if not spec.needs_end and spec.fixed() <= covered:
@@ -404,18 +465,23 @@ def crawl_pages(
     more, failed = _fetch_pages(client, thread_url, cfg, todo)
     found.update(more)
 
-    fresh = [link for page in sorted(found) for link in found[page]]
+    fresh: list[MediaLink] = []
+    for page in sorted(found):
+        _add_page(fresh, left_out, found[page])
     read = set(found)
     new_last = max(old_last, last_page)
     unread = set(range(max(old_last, 1), new_last + 1)) if last_page > old_last else set()
     gaps = (old_gaps | unread) - read - set(failed)
     failed_pages = (old_failed - read) | set(failed)
     unique = _unique(old_links + fresh)
-    _save_crawl_cache(cache_file, thread_url, new_last, sorted(failed_pages), unique, sorted(gaps))
+    _save_crawl_cache(cache_file, thread_url, new_last, sorted(failed_pages), unique, sorted(gaps),
+                      left_out=left_out, stale=sorted(stale - read - failed_pages))
 
     links = [l for l in unique if l.thread_page in chosen]
     console.print(
         f"    → {len(links)} media URLs on pages {describe_pages(chosen) or 'none'} "
         f"of {last_page} ({len(read)} read, {len(chosen & covered)} cached)"
     )
-    return CrawlLinks(links, failed_pages=failed)
+    chosen_out = {url: page for url, page in left_out.items() if page in chosen}
+    _say_left_out(chosen_out)
+    return CrawlLinks(links, failed_pages=failed, left_out=chosen_out)

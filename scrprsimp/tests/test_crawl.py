@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -16,6 +18,7 @@ class Forum:
         self.pages = pages
         self.hits: list[int] = []
         self.broken: dict[int, int] = {}  # page → how many more times it 500s
+        self.posts: dict[int, str] = {}  # page → more HTML in its post
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -34,7 +37,7 @@ class Forum:
         html = (
             f'<div class="pageNav-main">{nav}</div>'
             f'<article class="message-body"><img class="bbImage" '
-            f'src="https://jpg5.su/images/p{page}.jpg"></article>'
+            f'src="https://jpg5.su/images/p{page}.jpg">{self.posts.get(page, "")}</article>'
         )
         return httpx.Response(200, text=html)
 
@@ -202,3 +205,73 @@ def test_preview_inside_a_link_is_not_a_picture_of_its_own(cfg):
         ("https://host.example/clip.mp4", ""),
         ("https://host.example/alone.jpg", ""),
     ]
+
+
+def _crawl(forum, cfg, **more):
+    forum.hits = []
+    with forum.client() as c:
+        links = crawl_thread(c, THREAD, cfg, **more)
+    return links, sorted(forum.hits)
+
+
+def _as_saved_before_2027(cfg):
+    """The cache as simp wrote it while it dropped unknown links without a trace."""
+    path = thread.crawl_cache_path(cfg, THREAD)
+    data = json.loads(path.read_text())
+    del data["left_out"], data["stale"]
+    path.write_text(json.dumps(data))
+    return path
+
+
+def test_links_to_unknown_sites_are_named_and_kept(cfg, capsys, monkeypatch):
+    forum = Forum(pages=3)
+    forum.posts[2] = (
+        '<a href="https://newhost.example/d/1">pack</a> <a href="https://www.instagram.com/x/">me</a>'
+        '<a href="https://www.instagram.com/x/">again</a> <a href="/members/poster.1/">poster</a>'
+        '<a href="https://simpcity.su/threads/other.5/">the forum\'s other domain</a> <a href="mailto:a@b.c">mail</a>'
+        '<a href="https://newhost.example/pack.iso">a file type that is not wanted</a>'
+        '<iframe src="https://player.example/embed/9"></iframe>'
+        '<img class="smilie" src="https://cdn.example/smile"><img class="icon" data-src="https://cdn.example/icon">')
+    links, _ = _crawl(forum, cfg)
+    assert links.left_out == {"https://newhost.example/d/1": 2, "https://www.instagram.com/x/": 2, "https://player.example/embed/9": 2}
+    assert "left out: 3 links to sites simp does not download from (newhost.example 1, instagram.com 1" in capsys.readouterr().out
+
+    # Once simp knows the site, its links come from the cache: page 2 is not read again.
+    import simp.hosts as hosts
+
+    monkeypatch.setattr(hosts, "CDL_HOST_HINTS", (*hosts.CDL_HOST_HINTS, "newhost."))
+    links, hits = _crawl(forum, cfg)
+    assert hits == [3]
+    assert [(l.url, l.thread_page) for l in links if "newhost" in l.url] == [("https://newhost.example/d/1", 2)]
+    assert sorted(links.left_out) == ["https://player.example/embed/9", "https://www.instagram.com/x/"]
+    assert sorted(_crawl(forum, cfg)[0].left_out) == sorted(links.left_out)
+
+
+def test_threads_read_by_an_older_simp_are_read_once_more(cfg):
+    forum = Forum(pages=4)
+    _crawl(forum, cfg)
+    path = _as_saved_before_2027(cfg)
+    forum.posts[2] = '<a href="https://filester.sh/d/abc">pack</a>'
+    forum.broken[3] = 99
+    links, hits = _crawl(forum, cfg)
+    assert set(hits) == {1, 2, 3, 4} and [l.thread_page for l in links if "filester" in l.url] == [2]
+    forum.broken = {}
+    assert _crawl(forum, cfg)[1] == [3, 4]  # the page that failed, and the last one
+    assert _crawl(forum, cfg)[1] == [4]
+    # Edging Heaven finds these in the first 4 KB of the file.
+    assert list(json.loads(path.read_text()))[:4] == ["thread", "last_page", "failed_pages", "gaps"]
+
+
+def test_reading_once_more_goes_with_a_choice_of_pages(cfg):
+    from simp.filters import parse_thread_pages
+
+    forum = Forum(pages=5)
+    _crawl(forum, cfg)
+    _as_saved_before_2027(cfg)
+    forum.posts[2] = '<a href="https://www.instagram.com/x/">me</a>'
+    links, hits = _crawl(forum, cfg, pages=parse_thread_pages("2"))
+    assert hits == [2] and links.left_out == {"https://www.instagram.com/x/": 2} and _pages(links) == [2]
+    assert _crawl(forum, cfg, pages=parse_thread_pages("2"))[1] == []  # now it is noted
+    links, hits = _crawl(forum, cfg)
+    assert hits == [1, 3, 4, 5] and _pages(links) == [1, 2, 3, 4, 5]
+    assert _crawl(forum, cfg)[1] == [5]
